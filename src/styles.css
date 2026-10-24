@@ -228,9 +228,11 @@
   transition:
     transform var(--transition-smooth),
     box-shadow var(--transition-smooth);
-  &:hover {
-    transform: translateY(-6px) scale(1.012);
-    box-shadow: var(--shadow-lift);
+  @media (min-width: 768px) {
+    &:hover {
+      transform: translateY(-6px) scale(1.012);
+      box-shadow: var(--shadow-lift);
+    }
   }
 }
 

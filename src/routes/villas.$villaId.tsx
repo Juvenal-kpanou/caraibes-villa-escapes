@@ -11,10 +11,9 @@ import { ReservationVoucher } from "@/components/site/ReservationVoucher";
 import {
   PAYMENT_OPTIONS,
   SCHEDULE_LABEL,
+  computeBreakdown,
   computeCommitment,
   computeDueNow,
-  computePricingBreakdown,
-  computeTotal,
   computeVillaNightlyPrice,
   getVillaStandardCapacity,
   optimizeImageUrl,
@@ -164,15 +163,16 @@ function VillaDetailPage() {
     );
   }
 
-  const breakdown = computePricingBreakdown(
+  const breakdown = computeBreakdown(
     Number(villa.price_per_person),
     form.guests,
     nights,
     villa.pricing_threshold,
     villa.capacity,
+    Number(villa.cleaning_fee ?? 0),
   );
-  const total = breakdown.total;
-  const dueNow = computeDueNow(paymentOption, total, Number(villa.deposit));
+  const total      = breakdown.total;
+  const dueNow     = computeDueNow(paymentOption, total, Number(villa.deposit));
   const commitment = computeCommitment(paymentOption, total, Number(villa.deposit));
 
   return (
@@ -532,7 +532,7 @@ function VillaDetailPage() {
                                 {nights > 1 ? "s" : ""} ×{" "}
                                 {formatEUR(breakdown.standardPricePerPerson)}
                               </span>
-                              <span>{formatEUR(breakdown.standardTotal)}</span>
+                              <span>{formatEUR(breakdown.standardAmount)}</span>
                             </div>
                             <div className="flex justify-between text-amber-800 font-medium">
                               <span>
@@ -540,11 +540,7 @@ function VillaDetailPage() {
                                 {nights > 1 ? "s" : ""} ×{" "}
                                 {formatEUR(breakdown.surchargedPricePerPerson)} (+15%)
                               </span>
-                              <span>{formatEUR(breakdown.surchargedTotal)}</span>
-                            </div>
-                            <div className="flex justify-between font-semibold text-foreground pt-1">
-                              <span>Sous-total séjour</span>
-                              <span>{formatEUR(total)}</span>
+                              <span>{formatEUR(breakdown.surchargeAmount)}</span>
                             </div>
                           </div>
                         ) : (
@@ -553,10 +549,18 @@ function VillaDetailPage() {
                               {form.guests} personne{form.guests > 1 ? "s" : ""} × {nights} nuit
                               {nights > 1 ? "s" : ""} × {formatEUR(villa.price_per_person)}
                             </span>
-                            <span>{formatEUR(total)}</span>
+                            <span>{formatEUR(breakdown.standardAmount)}</span>
                           </p>
                         )}
-                        <p className="flex justify-between text-muted-foreground">
+                        <p className="mt-2 flex justify-between text-muted-foreground">
+                          <span>Frais de ménage</span>
+                          <span>{formatEUR(breakdown.cleaningFee)}</span>
+                        </p>
+                        <p className="flex justify-between font-semibold text-foreground border-t border-border pt-1.5 mt-1">
+                          <span>Total séjour</span>
+                          <span>{formatEUR(total)}</span>
+                        </p>
+                        <p className="mt-2 flex justify-between text-muted-foreground">
                           <span>Caution</span>
                           <span>
                             {requiresDeposit(paymentOption)

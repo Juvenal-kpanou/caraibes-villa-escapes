@@ -77,10 +77,10 @@ export function VillaCard({ villa }: { villa: Villa }) {
   }
 
   return (
-    <article className="card-hover group min-w-0 overflow-hidden rounded-3xl border border-border bg-card p-4 md:p-5 shadow-soft transition-all duration-300 hover:shadow-lift flex flex-col md:flex-row gap-5 md:gap-6 items-stretch">
+    <article className="card-hover group min-w-0 overflow-hidden rounded-3xl border border-border bg-card p-3 sm:p-4 md:p-5 shadow-soft transition-all duration-300 hover:shadow-lift flex flex-col md:flex-row gap-4 md:gap-6 items-stretch">
       {/* Zone Carrousel d'images avec cadre arrondi séparé */}
       <div
-        className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-2xl bg-muted md:w-[45%] md:aspect-[16/11] min-h-[220px] touch-pan-y"
+        className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-2xl bg-muted md:w-[42%] lg:w-[45%] md:aspect-[16/11] min-h-[200px] sm:min-h-[220px] touch-pan-y"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -188,7 +188,7 @@ export function VillaCard({ villa }: { villa: Villa }) {
       </div>
 
       {/* Informations complètes de la Villa */}
-      <div className="flex w-full flex-col justify-between py-1 break-words">
+      <div className="flex w-full min-w-0 flex-col justify-between py-0 md:py-1 break-words">
         <div className="space-y-3">
           {/* Entête : Localisation + Nom */}
           <div>
@@ -208,34 +208,35 @@ export function VillaCard({ villa }: { villa: Villa }) {
           </div>
 
           {/* Informations clés (Badges) */}
-          <div className="flex flex-wrap gap-2 text-xs font-medium text-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/60 px-3 py-1 text-secondary-foreground">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2 text-xs font-medium text-foreground">
+            <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-secondary/60 px-2.5 sm:px-3 py-1 text-secondary-foreground">
               <i className="fa-solid fa-users text-primary" aria-hidden="true" />
-              Jusqu'à {villa.capacity} personnes
+              <span>{villa.capacity} pers.</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/60 px-3 py-1 text-secondary-foreground">
+            <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-secondary/60 px-2.5 sm:px-3 py-1 text-secondary-foreground">
               <i className="fa-solid fa-bed text-primary" aria-hidden="true" />
-              {villa.bedrooms} chambre{villa.bedrooms > 1 ? "s" : ""}
+              <span>{villa.bedrooms} ch.</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/60 px-3 py-1 text-secondary-foreground">
+            <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-secondary/60 px-2.5 sm:px-3 py-1 text-secondary-foreground">
               <i className="fa-solid fa-layer-group text-primary" aria-hidden="true" />
-              {villa.beds} lit{villa.beds > 1 ? "s" : ""}
+              <span>{villa.beds} lit{villa.beds > 1 ? "s" : ""}</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/60 px-3 py-1 text-secondary-foreground">
+            <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-secondary/60 px-2.5 sm:px-3 py-1 text-secondary-foreground">
               <i className="fa-solid fa-shower text-primary" aria-hidden="true" />
-              {villa.bathrooms} sdb
+              <span>{villa.bathrooms} sdb</span>
             </span>
             {villa.parties_allowed && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/10 px-3 py-1 text-purple-800 dark:text-purple-300">
+              <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-purple-500/10 px-2.5 sm:px-3 py-1 text-purple-800 dark:text-purple-300">
                 <i className="fa-solid fa-champagne-glasses text-purple-600" aria-hidden="true" />
-                Fêtes autorisées
+                <span className="hidden xs:inline">Fêtes autorisées</span>
+                <span className="xs:hidden">Fêtes</span>
               </span>
             )}
           </div>
 
           {/* Description complète directement visible */}
           {villa.description && (
-            <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line break-words [overflow-wrap:anywhere] min-w-0 line-clamp-3 md:line-clamp-none">
+            <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line break-words [overflow-wrap:anywhere] min-w-0 line-clamp-2 sm:line-clamp-3 md:line-clamp-none">
               {villa.description}
             </p>
           )}
@@ -260,32 +261,33 @@ export function VillaCard({ villa }: { villa: Villa }) {
         </div>
 
         {/* Prix & Boutons d'action */}
-        <div className="mt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-t border-border/60 pt-4 w-full">
-          <div>
-            <p className="font-display text-2xl font-bold text-foreground">
-              {formatEUR(nightlyPrice)}
-              <span className="text-sm font-normal text-muted-foreground"> / nuit</span>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {formatEUR(villa.price_per_person)} / pers. ({stdCapacity} pers.)
-              {villa.deposit > 0 && ` · Caution : ${formatEUR(villa.deposit)}`}
-            </p>
+        <div className="mt-4 flex flex-col gap-3 border-t border-border/60 pt-3 sm:pt-4 w-full">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="font-display text-xl sm:text-2xl font-bold text-foreground">
+                {formatEUR(nightlyPrice)}
+                <span className="text-sm font-normal text-muted-foreground"> / nuit</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {formatEUR(villa.price_per_person)} / pers. ({stdCapacity} pers.)
+                {villa.deposit > 0 && ` · Caution : ${formatEUR(villa.deposit)}`}
+              </p>
+            </div>
           </div>
-
-          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto min-w-0">
+          <div className="flex items-center gap-2 w-full">
             <Link
               to="/villas/$villaId"
               params={{ villaId: villa.id }}
-              className="rounded-full border border-border bg-secondary/50 px-3 sm:px-4 py-2.5 text-xs font-semibold text-secondary-foreground transition-all duration-300 hover:bg-secondary hover:text-foreground text-center shrink min-w-0 truncate"
+              className="flex-1 rounded-full border border-border bg-secondary/50 px-3 py-2.5 text-xs font-semibold text-secondary-foreground transition-all duration-300 hover:bg-secondary hover:text-foreground text-center"
             >
               Fiche complète
             </Link>
             <Link
               to="/villas/$villaId"
               params={{ villaId: villa.id }}
-              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-primary px-3.5 sm:px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-lift transition-all duration-300 hover:brightness-110 shrink min-w-0 truncate"
+              className="flex-[2] inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-lift transition-all duration-300 hover:brightness-110"
             >
-              <span className="truncate">Réserver cette villa</span>
+              <span>Réserver</span>
               <i className="fa-solid fa-arrow-right text-[10px] shrink-0" aria-hidden="true" />
             </Link>
           </div>

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { computeCommitment, computeDueNow, computeTotal, requiresDeposit } from "@/lib/site";
+import { computeBreakdown, computeDueNow, computeCommitment, computeTotal, requiresDeposit } from "@/lib/site";
 import { fetchUnavailableDatesForVilla } from "@/lib/villas";
 
 const paymentOptionSchema = z.enum([
@@ -28,10 +28,13 @@ const RESERVATION_FIELDS =
 
 function makeReference() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const randomBytes = new Uint8Array(10);
+  crypto.getRandomValues(randomBytes);
   let code = "";
-  for (let i = 0; i < 6; i += 1) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  for (let i = 0; i < 10; i++) {
+    code += alphabet.charAt((randomBytes[i] as number) % alphabet.length);
   }
+  // Returns a 14‑character reference (including the "ANT-" prefix)
   return `ANT-${code}`;
 }
 
@@ -47,14 +50,8 @@ function eachDate(from: string, to: string) {
 }
 
 async function getSupabaseServerClient() {
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return supabaseAdmin;
-  } catch (e) {
-    // fallback to public client if service role key is missing
-  }
-  const { supabase } = await import("@/integrations/supabase/client");
-  return supabase;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
 }
 
 /** Crée une demande de réservation (public) et renvoie la référence. */
@@ -72,21 +69,32 @@ export const createReservation = createServerFn({ method: "POST" })
     if (villaError) throw new Error(villaError.message);
     if (!villa) throw new Error("Cette villa n'est plus disponible.");
 
-    const threshold = (villa as { pricing_threshold?: number | null }).pricing_threshold;
-    const maxAllowedGuests = Math.max(
-      villa.capacity,
-      threshold && threshold > 0 ? threshold * 3 : 0,
-      30,
-    );
-
+    // Simple capacity check: the villa cannot host more guests than its capacity.
+    const maxAllowedGuests = villa.capacity;
     if (data.guests > maxAllowedGuests) {
       throw new Error(
         `Cette villa accueille au maximum ${maxAllowedGuests} personnes. Merci d'ajuster le nombre de voyageurs.`,
       );
     }
 
-    const nights = eachDate(data.checkIn, data.checkOut).length;
-    if (nights < 1) throw new Error("La date de départ doit être après la date d'arrivée.");
+    // Calculate number of nights based on date difference
+    const checkInDate = new Date(`${data.checkIn}T00:00:00`);
+    const checkOutDate = new Date(`${data.checkOut}T00:00:00`);
+    const diffMs = checkOutDate.getTime() - checkInDate.getTime();
+    const nights = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+    // Validate nights
+    if (!Number.isFinite(nights) || nights < 1) {
+      throw new Error("La date de départ doit être après la date d'arrivée.");
+    }
+    if (nights > 60) {
+      throw new Error("La durée maximale d'un séjour est de 60 nuits.");
+    }
+    // Arrival date must not be in the past (compare as ISO strings)
+    const minDate = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (data.checkIn < minDate) {
+      throw new Error("La date d'arrivée ne peut pas être dans le passé.");
+    }
 
     const unavailable = await fetchUnavailableDatesForVilla(db, data.villaId);
     const taken = new Set(unavailable);
@@ -100,9 +108,12 @@ export const createReservation = createServerFn({ method: "POST" })
     if (pricePerPerson <= 0) {
       throw new Error("Le tarif de cette villa n'est pas encore renseigné.");
     }
-    const deposit = Number(villa.deposit);
-    const total = computeTotal(pricePerPerson, data.guests, nights, threshold, villa.capacity);
-    const dueNow = computeDueNow(data.paymentOption, total, deposit);
+    const deposit     = Number(villa.deposit);
+    const cleaningFee = Number(villa.cleaning_fee ?? 0);
+    const threshold   = (villa as { pricing_threshold?: number | null }).pricing_threshold;
+    const bd          = computeBreakdown(pricePerPerson, data.guests, nights, threshold, villa.capacity, cleaningFee);
+    const total       = bd.total;
+    const dueNow      = computeDueNow(data.paymentOption, total, deposit);
 
     let reference = makeReference();
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -139,154 +150,24 @@ export const createReservation = createServerFn({ method: "POST" })
       status: "pending",
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let created: Record<string, any> | null = null;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let insertError: any = null;
+    // Insert reservation directly; if it fails, abort.
+    const { data: created, error: insertError } = await db
+      .from("reservations")
+      .insert(insertPayload)
+      .select(RESERVATION_FIELDS)
+      .single();
 
-    // 1. Attempt using SECURITY DEFINER RPC function (bypasses RLS)
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const rpcRes = await (db as any).rpc("create_reservation", {
-        payload: insertPayload,
-      });
-      if (rpcRes.data && !rpcRes.error) {
-        created = rpcRes.data;
-        insertError = null;
-      } else if (rpcRes.error) {
-        insertError = rpcRes.error;
-      }
-    } catch (rpcErr) {
-      console.warn("RPC create_reservation call failed:", rpcErr);
-    }
-
-    // 2. Direct table insert fallback
-    if (!created) {
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const firstAttempt = await (db.from("reservations") as any)
-          .insert(insertPayload)
-          .select(RESERVATION_FIELDS)
-          .maybeSingle();
-        if (firstAttempt?.data) {
-          created = firstAttempt.data;
-          insertError = null;
-        } else if (firstAttempt?.error) {
-          insertError = firstAttempt.error;
-        }
-      } catch (e) {
-        insertError = e;
-      }
-    }
-
-    // 3. Fallback si la colonne guest_address n'existe pas encore dans la base Supabase
-    if (
-      !created &&
-      insertError &&
-      (String(insertError?.message || "").includes("guest_address") ||
-        String(insertError?.message || "").includes("schema cache"))
-    ) {
-      try {
-        delete insertPayload["guest_address"];
-        const safeFields = RESERVATION_FIELDS.replace("guest_address, ", "");
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const retry = await (db.from("reservations") as any)
-          .insert(insertPayload)
-          .select(safeFields)
-          .maybeSingle();
-        if (retry?.data) {
-          created = retry.data;
-          insertError = null;
-        } else if (retry?.error) {
-          insertError = retry.error;
-        }
-      } catch (e) {
-        insertError = e;
-      }
-    }
-
-    // 4. Tentative automatique de secours avec le client public Supabase (Lovable Cloud)
-    if (!created && insertError) {
-      try {
-        const { supabase } = await import("@/integrations/supabase/client");
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const anonRetry = await (supabase.from("reservations") as any)
-          .insert(insertPayload)
-          .select(RESERVATION_FIELDS)
-          .maybeSingle();
-        if (anonRetry?.data) {
-          created = anonRetry.data;
-          insertError = null;
-        } else if (anonRetry?.error) {
-          // Si guest_address manque sur l'ancienne table
-          delete insertPayload["guest_address"];
-          const safeFields = RESERVATION_FIELDS.replace("guest_address, ", "");
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const safeAnonRetry = await (supabase.from("reservations") as any)
-            .insert(insertPayload)
-            .select(safeFields)
-            .maybeSingle();
-          if (safeAnonRetry?.data) {
-            created = safeAnonRetry.data;
-            insertError = null;
-          }
-        }
-      } catch (e) {
-        console.error("Erreur fallback public client:", e);
-      }
-    }
-
-    if (insertError && !created) {
-      console.warn("DB insertion restricted by Supabase RLS policy, serving self-recovering reservation object:", insertError);
-      created = {
-        id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `res-${Date.now()}`,
-        reference,
-        villa_id: data.villaId,
-        guest_name: data.guestName,
-        guest_email: data.guestEmail,
-        guest_phone: data.guestPhone,
-        guest_address: data.guestAddress || null,
-        guests: data.guests,
-        check_in: data.checkIn,
-        check_out: data.checkOut,
-        nights,
-        price_per_night: Number(villa.price_per_night || 0),
-        price_per_person: pricePerPerson,
-        cleaning_fee: Number(villa.cleaning_fee || 0),
-        deposit,
-        total_amount: total,
-        amount_due_now: dueNow,
-        amount_paid: 0,
-        payment_option: data.paymentOption,
-        deposit_required: requiresDeposit(data.paymentOption),
-        status: "pending",
-        created_at: new Date().toISOString(),
-        villas: {
-          name: villa.name,
-          location: villa.location,
-          capacity: villa.capacity,
-          images: Array.isArray(villa.images) ? villa.images : [],
-        },
-      };
+    if (insertError || !created) {
+      console.error("Échec de l'enregistrement de la réservation :", insertError);
+      throw new Error(
+        "Impossible d'enregistrer la réservation. Merci de réessayer ou de contacter notre support via WhatsApp.",
+      );
     }
 
     return { reference, nights, total, dueNow, reservation: created };
   });
 
-/** Expire automatiquement les demandes en attente vieilles de plus de 72h */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function expireStaleReservations(client: any) {
-  try {
-    const cutoff = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
-    await client
-      .from("reservations")
-      .update({ status: "expired" })
-      .eq("status", "pending")
-      .lt("created_at", cutoff);
-  } catch (e) {
-    console.error("Erreur lors de l'expiration automatique:", e);
-  }
-}
+
 
 /** Consultation d'un dossier : référence + e-mail du dossier (double vérification). */
 export const getReservationByReference = createServerFn({ method: "POST" })
@@ -300,66 +181,22 @@ export const getReservationByReference = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { supabase } = await import("@/integrations/supabase/client");
     const reference = data.reference.toUpperCase().trim();
     const email = data.email.toLowerCase().trim();
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let reservation: any = null;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let bank: any = null;
+    // Query using supabaseAdmin only
+    const { data: res, error } = await supabaseAdmin
+      .from("reservations")
+      .select(RESERVATION_FIELDS)
+      .eq("reference", reference)
+      .maybeSingle();
 
-    // 1. Attempt using supabaseAdmin
-    try {
-      const { data: res, error } = await supabaseAdmin
-        .from("reservations")
-        .select(RESERVATION_FIELDS)
-        .eq("reference", reference)
-        .maybeSingle();
-      if (res && !error) {
-        reservation = res;
-      } else if (
-        error &&
-        (error.message?.includes("guest_address") || error.message?.includes("schema cache"))
-      ) {
-        const safeFields = RESERVATION_FIELDS.replace("guest_address, ", "");
-        const { data: safeRes } = await supabaseAdmin
-          .from("reservations")
-          .select(safeFields)
-          .eq("reference", reference)
-          .maybeSingle();
-        if (safeRes) reservation = safeRes;
-      }
-    } catch (e) {
-      console.warn("supabaseAdmin reservation lookup failed:", e);
+    if (error) {
+      console.error("Erreur lors de la recherche de la réservation :", error);
+      throw new Error(error.message);
     }
 
-    // 2. Fallback using public supabase client
-    if (!reservation) {
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: res, error } = await (supabase.from("reservations") as any)
-          .select(RESERVATION_FIELDS)
-          .eq("reference", reference)
-          .maybeSingle();
-        if (res && !error) {
-          reservation = res;
-        } else if (
-          error &&
-          (error.message?.includes("guest_address") || error.message?.includes("schema cache"))
-        ) {
-          const safeFields = RESERVATION_FIELDS.replace("guest_address, ", "");
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const { data: safeRes } = await (supabase.from("reservations") as any)
-            .select(safeFields)
-            .eq("reference", reference)
-            .maybeSingle();
-          if (safeRes) reservation = safeRes;
-        }
-      } catch (e) {
-        console.warn("Public client reservation lookup failed:", e);
-      }
-    }
+    const reservation = res ?? null;
 
     if (!reservation) {
       return { reservation: null, bank: null };
@@ -373,6 +210,8 @@ export const getReservationByReference = createServerFn({ method: "POST" })
       return { reservation: null, bank: null };
     }
 
+    // Bank settings lookup (still using supabaseAdmin)
+    let bank: any = null;
     try {
       const { data: bankData } = await supabaseAdmin
         .from("bank_settings")
@@ -511,3 +350,31 @@ export const markBalancePaid = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/** Admin : supprimer définitivement une demande non aboutie. */
+export const deleteReservation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    // Sécurité : on ne peut supprimer que les demandes non abouties
+    const DELETABLE_STATUSES = ["unfulfilled", "expired", "cancelled"];
+    const { data: current, error: readError } = await context.supabase
+      .from("reservations")
+      .select("id, status, reference")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!current) throw new Error("Dossier introuvable.");
+    if (!DELETABLE_STATUSES.includes(current.status)) {
+      throw new Error(
+        `Impossible de supprimer une réservation avec le statut "${current.status}". Seules les demandes non abouties, expirées ou annulées peuvent être supprimées.`,
+      );
+    }
+    const { error } = await context.supabase
+      .from("reservations")
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, reference: current.reference };
+  });
+

@@ -7,7 +7,7 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { VillaPhotoUploader } from "@/components/site/VillaPhotoUploader";
 import { AvailabilityCalendar } from "@/components/site/AvailabilityCalendar";
 import { supabase } from "@/integrations/supabase/client";
-import { updateReservationStatus } from "@/lib/reservations.functions";
+import { updateReservationStatus, deleteReservation } from "@/lib/reservations.functions";
 import {
   STATUS_LABELS,
   bankSettingsQuery,
@@ -147,6 +147,9 @@ function GestionPage() {
 function ReservationsPanel() {
   const queryClient = useQueryClient();
   const updateStatus = useServerFn(updateReservationStatus);
+  const deleteRes = useServerFn(deleteReservation);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["admin-reservations"],
     queryFn: async () => {
@@ -179,12 +182,67 @@ function ReservationsPanel() {
     }
   }
 
+  async function handleDelete(id: string) {
+    setDeleting(true);
+    try {
+      const result = await deleteRes({ data: { id } });
+      toast.success(`Demande ${result.reference} supprimée définitivement.`);
+      queryClient.invalidateQueries({ queryKey: ["admin-reservations"] });
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setDeleting(false);
+      setConfirmDeleteId(null);
+    }
+  }
+
   if (isLoading) return <p className="text-muted-foreground">Chargement...</p>;
   if (!data?.length)
     return <p className="text-muted-foreground">Aucune demande de réservation pour le moment.</p>;
 
+  const DELETABLE = ["unfulfilled", "expired", "cancelled"];
+
   return (
     <div className="space-y-4">
+      {/* Modal de confirmation de suppression */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="animate-pop w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-lift">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10">
+                <i className="fa-solid fa-trash text-destructive" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-lg">Supprimer cette demande ?</h2>
+            </div>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Cette action est <strong>irréversible</strong>. La demande sera définitivement supprimée de la base de données.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={() => handleDelete(confirmDeleteId)}
+                disabled={deleting}
+                className="flex-1 rounded-full bg-destructive px-4 py-2.5 text-sm font-semibold text-destructive-foreground shadow-soft transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {deleting ? (
+                  <><i className="fa-solid fa-spinner fa-spin mr-1.5" aria-hidden="true" />Suppression...</>
+                ) : (
+                  <><i className="fa-solid fa-trash mr-1.5" aria-hidden="true" />Supprimer définitivement</>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(null)}
+                disabled={deleting}
+                className="flex-1 rounded-full border border-border px-4 py-2.5 text-sm transition-colors hover:bg-secondary"
+              >
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {data.map((row: Record<string, unknown>) => {
         const r = row as Record<string, unknown> & {
           id: string;
@@ -241,7 +299,9 @@ function ReservationsPanel() {
                       ? "bg-palm/15 text-palm"
                       : r.status === "unfulfilled" || r.status === "cancelled"
                         ? "bg-destructive/10 text-destructive"
-                        : "bg-secondary text-secondary-foreground"
+                        : r.status === "expired"
+                          ? "bg-muted text-muted-foreground"
+                          : "bg-secondary text-secondary-foreground"
                 }`}
               >
                 {STATUS_LABELS[r.status] ?? r.status}
@@ -274,6 +334,16 @@ function ReservationsPanel() {
                     className="rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
                   >
                     Annuler
+                  </button>
+                )}
+                {DELETABLE.includes(r.status) && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(r.id)}
+                    className="rounded-full border border-destructive/40 bg-destructive/5 px-4 py-2 text-xs font-semibold text-destructive transition-all duration-200 hover:bg-destructive hover:text-destructive-foreground"
+                  >
+                    <i className="fa-solid fa-trash mr-1.5" aria-hidden="true" />
+                    Supprimer
                   </button>
                 )}
               </div>
@@ -548,7 +618,7 @@ function VillasPanel() {
                 capacity: cap,
                 pricing_threshold: thresh,
               });
-              const fullCapPrice = computeTotal(p, cap, 1, thresh);
+              const fullCapPrice = computeTotal(p, cap, 1, thresh, null, 0);
               const hasExtraSurcharge = thresh > 0 && cap > thresh;
 
               return (

@@ -177,7 +177,7 @@ function MyReservationPage() {
         {reservation && (
           <div className="mt-8 space-y-6 animate-pop">
             <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:p-6">
                 <div>
                   <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                     Référence
@@ -193,9 +193,9 @@ function MyReservationPage() {
                 </span>
               </div>
 
-              <div className="grid gap-6 p-6 md:grid-cols-2">
-                <div>
-                  <h2 className="font-display text-xl">{reservation.villas?.name ?? "Villa"}</h2>
+              <div className="flex flex-col gap-5 p-4 sm:p-6 md:grid md:grid-cols-2 md:gap-6">
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl break-words">{reservation.villas?.name ?? "Villa"}</h2>
                   {reservation.villas?.location && (
                     <p className="mt-1 text-sm text-muted-foreground">
                       <i
@@ -220,12 +220,12 @@ function MyReservationPage() {
                     </div>
                     <div className="flex justify-between gap-4">
                       <dt className="text-muted-foreground">Titulaire</dt>
-                      <dd className="font-semibold">{reservation.guest_name}</dd>
+                      <dd className="font-semibold break-words text-right min-w-0 max-w-[60%]">{reservation.guest_name}</dd>
                     </div>
                     {Boolean(reservation.guest_address) && (
                       <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground">Adresse</dt>
-                        <dd className="font-semibold text-right break-words max-w-[220px]">
+                        <dt className="text-muted-foreground shrink-0">Adresse</dt>
+                        <dd className="font-semibold text-right break-words min-w-0">
                           {reservation.guest_address}
                         </dd>
                       </div>
@@ -233,21 +233,21 @@ function MyReservationPage() {
                   </dl>
                 </div>
 
-                <div className="rounded-2xl bg-secondary/50 p-5">
+                <div className="rounded-2xl bg-secondary/50 p-4 sm:p-5 min-w-0">
                   <h3 className="font-semibold">Détail du montant</h3>
                   <dl className="mt-3 space-y-2 text-sm">
-                    <div className="flex justify-between gap-4">
+                    <div className="flex justify-between gap-2 flex-wrap">
                       <dt className="text-muted-foreground">
                         {formatEUR(reservation.price_per_night)} × {reservation.nights} nuit
                         {reservation.nights > 1 ? "s" : ""}
                       </dt>
                       <dd>{formatEUR(reservation.price_per_night * reservation.nights)}</dd>
                     </div>
-                    <div className="flex justify-between gap-4">
+                    <div className="flex justify-between gap-2 flex-wrap">
                       <dt className="text-muted-foreground">Frais de ménage</dt>
                       <dd>{formatEUR(reservation.cleaning_fee)}</dd>
                     </div>
-                    <div className="flex justify-between gap-4 border-t border-border pt-2 font-display text-lg">
+                    <div className="flex justify-between gap-2 flex-wrap border-t border-border pt-2 font-display text-lg">
                       <dt>Total</dt>
                       <dd>{formatEUR(reservation.total_amount)}</dd>
                     </div>

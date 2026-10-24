@@ -36,12 +36,12 @@ function createSupabaseClient() {
   const SUPABASE_URL =
     import.meta.env["VITE_SUPABASE_URL"] ||
     process.env["SUPABASE_URL"] ||
-    "https://c--87dab0ec-7977-4177-b7c6-82f2f4e7bfbb-prod.lovable.cloud";
+    "https://ttvlutegdqvjvoajr.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY =
     import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
     process.env["SUPABASE_PUBLISHABLE_KEY"] ||
     import.meta.env["VITE_SUPABASE_ANON_KEY"] ||
-    "sb_publishable_b-bn3gCDARtYVK-azU8sKQ_34FCSSbn";
+    "sb_publishable_DUnulkbTK_U3jAEF3xyREA_5gDexJcj";
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {

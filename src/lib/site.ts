@@ -59,6 +59,77 @@ export function isPartial(option: PaymentOption | string) {
   return option === "partial_with_deposit" || option === "partial_no_deposit";
 }
 
+// ─── Source unique de calcul ───────────────────────────────────────────────
+
+/** Type renvoyé par computeBreakdown */
+export type Breakdown = {
+  standardAmount: number;        // hébergement tarif normal
+  surchargeAmount: number;       // hébergement majoration +15 %
+  cleaningFee: number;           // frais de ménage
+  total: number;                 // standardAmount + surchargeAmount + cleaningFee (caution EXCLUE)
+  standardGuests: number;
+  surchargedGuests: number;
+  standardPricePerPerson: number;
+  surchargedPricePerPerson: number;
+  hasSurcharge: boolean;
+};
+
+/**
+ * Source unique de calcul pour tout le site — côté client et côté serveur.
+ *
+ * Vérifications :
+ *  tarif 35 €, seuil 4, ménage 80 €
+ *  6 pers × 7 nuits  → 980 + 563,50 + 80 = 1 623,50  acompte 811,75
+ *  4 pers × 4 nuits  → 560 + 0      + 80 = 640        acompte 320
+ *  6 pers × 4 nuits sans seuil → 840 + 0 + 80 = 920   acompte 460
+ */
+export function computeBreakdown(
+  pricePerPerson: number,
+  guests: number,
+  nights: number,
+  threshold: number | null | undefined,
+  capacity: number | null | undefined,
+  cleaningFeeInput: number,
+): Breakdown {
+  const p   = Number(pricePerPerson) || 0;
+  const g   = Math.max(0, Math.round(Number(guests)  || 0));
+  const n   = Math.max(0, Math.round(Number(nights)  || 0));
+  const fee = Math.round((Number(cleaningFeeInput) || 0) * 100) / 100;
+
+  // Seuil : threshold si > 0, sinon capacity (pas de majoration)
+  const t =
+    threshold != null && Number(threshold) > 0
+      ? Number(threshold)
+      : capacity != null && Number(capacity) > 0
+        ? Number(capacity)
+        : 0;
+
+  const hasSurcharge = t > 0 && g > t;
+  const standardGuests       = hasSurcharge ? Math.min(g, t) : g;
+  const surchargedGuests     = hasSurcharge ? Math.max(0, g - t) : 0;
+  const surchargedPPP        = Math.round(p * 1.15 * 100) / 100;
+
+  const standardAmount  = Math.round(standardGuests   * n * p   * 100) / 100;
+  const surchargeAmount = hasSurcharge
+    ? Math.round(surchargedGuests * n * surchargedPPP * 100) / 100
+    : 0;
+  const total = Math.round((standardAmount + surchargeAmount + fee) * 100) / 100;
+
+  return {
+    standardAmount,
+    surchargeAmount,
+    cleaningFee: fee,
+    total,
+    standardGuests,
+    surchargedGuests,
+    standardPricePerPerson: p,
+    surchargedPricePerPerson: surchargedPPP,
+    hasSurcharge,
+  };
+}
+
+// ─── Rétrocompatibilité d'affichage (ne pas utiliser pour les montants) ────
+
 export type PricingBreakdown = {
   standardGuests: number;
   surchargedGuests: number;
@@ -70,6 +141,7 @@ export type PricingBreakdown = {
   hasSurcharge: boolean;
 };
 
+/** @deprecated Utiliser computeBreakdown. N'inclut PAS les frais de ménage. */
 export function computePricingBreakdown(
   pricePerPerson: number,
   guests: number,
@@ -77,93 +149,69 @@ export function computePricingBreakdown(
   threshold?: number | null,
   capacity?: number | null,
 ): PricingBreakdown {
-  const p = Number(pricePerPerson) || 0;
-  const g = Math.max(0, Number(guests) || 0);
-  const n = Math.max(0, Number(nights) || 0);
-  const t =
-    threshold != null && Number(threshold) > 0
-      ? Number(threshold)
-      : capacity != null && Number(capacity) > 0
-        ? Number(capacity)
-        : 0;
-
-  const hasSurcharge = t > 0 && g > t;
-
-  if (!hasSurcharge) {
-    const total = p * g * n;
-    return {
-      standardGuests: g,
-      surchargedGuests: 0,
-      standardPricePerPerson: p,
-      surchargedPricePerPerson: Math.round(p * 1.15 * 100) / 100,
-      standardTotal: Math.round(total * 100) / 100,
-      surchargedTotal: 0,
-      total: Math.round(total * 100) / 100,
-      hasSurcharge: false,
-    };
-  }
-
-  const standardGuests = Math.min(g, t);
-  const surchargedGuests = Math.max(0, g - t);
-  const surchargedPricePerPerson = Math.round(p * 1.15 * 100) / 100;
-
-  const standardTotal = standardGuests * n * p;
-  const surchargedTotal = surchargedGuests * n * surchargedPricePerPerson;
-  const total = standardTotal + surchargedTotal;
-
+  const bd = computeBreakdown(pricePerPerson, guests, nights, threshold, capacity, 0);
   return {
-    standardGuests,
-    surchargedGuests,
-    standardPricePerPerson: p,
-    surchargedPricePerPerson,
-    standardTotal: Math.round(standardTotal * 100) / 100,
-    surchargedTotal: Math.round(surchargedTotal * 100) / 100,
-    total: Math.round(total * 100) / 100,
-    hasSurcharge: true,
+    standardGuests:        bd.standardGuests,
+    surchargedGuests:      bd.surchargedGuests,
+    standardPricePerPerson: bd.standardPricePerPerson,
+    surchargedPricePerPerson: bd.surchargedPricePerPerson,
+    standardTotal:         bd.standardAmount,
+    surchargedTotal:       bd.surchargeAmount,
+    total:                 bd.total,
+    hasSurcharge:          bd.hasSurcharge,
   };
 }
 
-/** Prix total = tarif par personne et par nuit × personnes × nuits (avec majoration de 15% au-delà du seuil/capacité) */
+// ─── Helpers de tarification ───────────────────────────────────────────────
+
+/**
+ * Total séjour ménage inclus (paramètre obligatoire).
+ * Passer 0 explicitement pour les calculs indicatifs par nuit (ex : prix nuitée sans ménage).
+ */
 export function computeTotal(
   pricePerPerson: number,
   guests: number,
   nights: number,
-  threshold?: number | null,
-  capacity?: number | null,
-) {
-  return computePricingBreakdown(pricePerPerson, guests, nights, threshold, capacity).total;
+  threshold: number | null | undefined,
+  capacity: number | null | undefined,
+  cleaningFee: number,
+): number {
+  return computeBreakdown(pricePerPerson, guests, nights, threshold, capacity, cleaningFee).total;
 }
 
-/** Capacité standard pour le calcul du prix nuitée indicatif (pricing_threshold si défini et > 0, sinon capacity) */
+/** Capacité standard = pricing_threshold si > 0, sinon capacity */
 export function getVillaStandardCapacity(villa: {
   capacity: number;
   pricing_threshold?: number | null;
 }): number {
-  const threshold =
+  const t =
     villa.pricing_threshold != null && Number(villa.pricing_threshold) > 0
       ? Number(villa.pricing_threshold)
       : 0;
-  return threshold > 0 ? threshold : Math.max(1, Number(villa.capacity) || 1);
+  return t > 0 ? t : Math.max(1, Number(villa.capacity) || 1);
 }
 
-/** Calcule le prix automatique par nuit d'une villa à sa capacité standard */
+/** Prix indicatif par nuit (sans frais de ménage — ponctuels par séjour) */
 export function computeVillaNightlyPrice(villa: {
   price_per_person: number;
   capacity: number;
   pricing_threshold?: number | null;
 }): number {
-  const standardCapacity = getVillaStandardCapacity(villa);
-  return computeTotal(villa.price_per_person, standardCapacity, 1, villa.pricing_threshold);
+  const stdCap = getVillaStandardCapacity(villa);
+  return computeBreakdown(villa.price_per_person, stdCap, 1, villa.pricing_threshold, villa.capacity, 0).total;
 }
 
-export function computeDueNow(option: PaymentOption | string, total: number, deposit: number) {
-  const base = isPartial(option) ? Math.round(total * DEPOSIT_RATE) : total;
-  return base + (requiresDeposit(option) ? deposit : 0);
+/** Montant dû maintenant (acompte 50 % ou totalité + caution éventuelle) */
+export function computeDueNow(option: PaymentOption | string, total: number, deposit: number): number {
+  const base = isPartial(option)
+    ? Math.round(total * DEPOSIT_RATE * 100) / 100
+    : total;
+  return Math.round((base + (requiresDeposit(option) ? deposit : 0)) * 100) / 100;
 }
 
-/** Engagement total du client (séjour + caution si elle est encaissée) */
-export function computeCommitment(option: PaymentOption | string, total: number, deposit: number) {
-  return total + (requiresDeposit(option) ? deposit : 0);
+/** Engagement total client (séjour ménage inclus + caution si encaissée) */
+export function computeCommitment(option: PaymentOption | string, total: number, deposit: number): number {
+  return Math.round((total + (requiresDeposit(option) ? deposit : 0)) * 100) / 100;
 }
 
 /** Optimise automatiquement les URLs d'images (Unsplash / Supabase) avec format WebP et compression */

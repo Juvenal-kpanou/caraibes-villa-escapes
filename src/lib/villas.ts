@@ -99,36 +99,16 @@ export function eachDateISO(from: string, to: string) {
   return out;
 }
 
-interface SupabaseQueryClient {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  from: (table: string) => any;
-}
+// SupabaseQueryClient is intentionally loosely typed for RPC usage
+type SupabaseQueryClient = any;
 
 export async function fetchUnavailableDatesForVilla(
   client: SupabaseQueryClient,
   villaId: string,
 ): Promise<string[]> {
-  const datesSet = new Set<string>();
-
-  // 1. Fetch manual blocked_dates set by admin
-  const { data: blocked } = await client
-    .from("blocked_dates")
-    .select("date")
-    .eq("villa_id", villaId);
-  if (blocked) {
-    for (const b of blocked) datesSet.add(String(b.date).slice(0, 10));
-  }
-
-  // 2. Remove date_overrides set by admin
-  const { data: overrides } = await client
-    .from("date_overrides")
-    .select("date")
-    .eq("villa_id", villaId);
-  if (overrides) {
-    for (const o of overrides) datesSet.delete(String(o.date).slice(0, 10));
-  }
-
-  return Array.from(datesSet).sort();
+  const { data, error } = await client.rpc("get_unavailable_dates", { _villa_id: villaId });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as string[]).map((d) => String(d).slice(0, 10)).sort();
 }
 
 export const unavailableDatesQuery = (villaId: string) =>
@@ -177,10 +157,12 @@ export function amenityIcon(name: string) {
 }
 
 export function formatEUR(value: number) {
+  const hasCents = Math.round(value * 100) % 100 !== 0;
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",
     currency: "EUR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: hasCents ? 2 : 0,
   }).format(value);
 }
 
