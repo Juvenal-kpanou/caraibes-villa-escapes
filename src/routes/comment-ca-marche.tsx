@@ -72,7 +72,7 @@ const FAQ = [
   },
   {
     q: "Une caution est-elle demandée ?",
-    a: "Oui, une caution est indiquée sur chaque villa. Elle est remise sur place à l'arrivée et restituée en fin de séjour.",
+    a: "Oui, une caution est indiquée sur chaque villa. Selon l'option de paiement choisie, elle est incluse dans le montant à régler par virement ou remise sur place à l'arrivée. Elle est remboursable à l'issue du séjour.",
   },
 ];
 

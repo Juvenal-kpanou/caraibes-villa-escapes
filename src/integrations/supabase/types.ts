@@ -98,6 +98,7 @@ export type Database = {
       };
       reservations: {
         Row: {
+          accepted_at: string | null;
           amount_due_now: number;
           amount_paid: number;
           check_in: string;
@@ -117,17 +118,21 @@ export type Database = {
           payment_option: string;
           price_per_night: number;
           price_per_person: number;
+          pricing_threshold_used: number | null;
           reference: string;
           refund_bic: string | null;
           refund_holder: string | null;
           refund_iban: string | null;
           refund_processed_at: string | null;
           refund_requested_at: string | null;
+          standard_amount: number | null;
           status: string;
+          surcharge_amount: number | null;
           total_amount: number;
           villa_id: string;
         };
         Insert: {
+          accepted_at?: string | null;
           amount_due_now?: number;
           amount_paid?: number;
           check_in: string;
@@ -147,17 +152,21 @@ export type Database = {
           payment_option?: string;
           price_per_night: number;
           price_per_person?: number;
+          pricing_threshold_used?: number | null;
           reference: string;
           refund_bic?: string | null;
           refund_holder?: string | null;
           refund_iban?: string | null;
           refund_processed_at?: string | null;
           refund_requested_at?: string | null;
+          standard_amount?: number | null;
           status?: string;
+          surcharge_amount?: number | null;
           total_amount: number;
           villa_id: string;
         };
         Update: {
+          accepted_at?: string | null;
           amount_due_now?: number;
           amount_paid?: number;
           check_in?: string;
@@ -177,13 +186,16 @@ export type Database = {
           payment_option?: string;
           price_per_night?: number;
           price_per_person?: number;
+          pricing_threshold_used?: number | null;
           reference?: string;
           refund_bic?: string | null;
           refund_holder?: string | null;
           refund_iban?: string | null;
           refund_processed_at?: string | null;
           refund_requested_at?: string | null;
+          standard_amount?: number | null;
           status?: string;
+          surcharge_amount?: number | null;
           total_amount?: number;
           villa_id?: string;
         };

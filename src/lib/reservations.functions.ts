@@ -24,7 +24,7 @@ const createSchema = z.object({
 });
 
 const RESERVATION_FIELDS =
-  "id, reference, guest_name, guest_email, guest_phone, guest_address, guests, check_in, check_out, nights, price_per_night, price_per_person, cleaning_fee, deposit, total_amount, amount_due_now, amount_paid, payment_option, deposit_required, status, created_at, confirmed_at, refund_requested_at, refund_processed_at, villas(name, location, capacity, images)";
+  "id, reference, guest_name, guest_email, guest_phone, guest_address, guests, check_in, check_out, nights, price_per_night, price_per_person, cleaning_fee, deposit, total_amount, amount_due_now, amount_paid, payment_option, deposit_required, status, created_at, confirmed_at, accepted_at, standard_amount, surcharge_amount, pricing_threshold_used, refund_requested_at, refund_processed_at, villas(name, location, capacity, pricing_threshold, images)";
 
 function makeReference() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -147,6 +147,10 @@ export const createReservation = createServerFn({ method: "POST" })
       amount_paid: 0,
       payment_option: data.paymentOption,
       deposit_required: requiresDeposit(data.paymentOption),
+      // Détail tarifaire enregistré pour les justificatifs
+      standard_amount: bd.standardAmount,
+      surcharge_amount: bd.surchargeAmount,
+      pricing_threshold_used: threshold ?? null,
       status: "pending",
     };
 

@@ -214,6 +214,76 @@ export function computeCommitment(option: PaymentOption | string, total: number,
   return Math.round((total + (requiresDeposit(option) ? deposit : 0)) * 100) / 100;
 }
 
+// ─── Constantes légales / documentaires ────────────────────────────────────
+
+/** Affiché sur les justificatifs — à valider avec le client. */
+export const BALANCE_NOTICE =
+  "À défaut de règlement du solde à la date indiquée, la réservation peut être annulée.";
+
+/** Affiché sur les justificatifs — à valider avec le client. */
+export const CAUTION_NOTICE = "Elle est remboursable à l'issue du séjour.";
+
+// ─── Règle du solde ─────────────────────────────────────────────────────────
+
+export type BalanceInfo = {
+  /** Montant à régler maintenant (acompte ou totalité + caution éventuelle) */
+  dueNow: number;
+  /** Solde séjour à régler plus tard (0 si paiement total ; caution jamais incluse) */
+  laterAmount: number;
+  /** Engagement total − amount_paid ; ≤ 0 ⟹ settled */
+  remainingAmount: number;
+  /** Date limite de règlement du solde (48 h avant check_in), null si laterAmount = 0 */
+  dueDate: Date | null;
+  /** true si laterAmount > 0 et l'échéance est dépassée ou à < 1 j de la demande */
+  immediate: boolean;
+  /** true si remainingAmount ≤ 0 */
+  settled: boolean;
+};
+
+/**
+ * Calcule la règle du solde à partir d'une réservation enregistrée.
+ * Aucun paramètre flottant : tout vient de la réservation (valeurs déjà arrondies en base).
+ *
+ * Vérification avec total 1 623,50 € et caution 500 € :
+ *   partial_with_deposit  → dueNow 1 311,75 €, laterAmount 811,75 €
+ *   partial_no_deposit    → dueNow   811,75 €, laterAmount 811,75 €
+ *   full_with_deposit     → dueNow 2 123,50 €, laterAmount 0 €
+ *   full_no_deposit       → dueNow 1 623,50 €, laterAmount 0 €
+ */
+export function computeBalance(reservation: {
+  payment_option: string;
+  total_amount: number;
+  deposit: number;
+  amount_paid: number;
+  check_in: string;
+  created_at?: string | null;
+}): BalanceInfo {
+  const total   = Number(reservation.total_amount);
+  const deposit = Number(reservation.deposit);
+  const paid    = Number(reservation.amount_paid);
+  const option  = reservation.payment_option;
+
+  const dueNow      = computeDueNow(option, total, deposit);
+  const commitment  = computeCommitment(option, total, deposit);
+  const laterAmount = Math.max(0, Math.round((commitment - dueNow) * 100) / 100);
+  const remainingAmount = Math.max(0, Math.round((commitment - paid) * 100) / 100);
+  const settled = remainingAmount <= 0;
+
+  // Échéance = arrivée − 2 jours (48 h avant le check_in)
+  let dueDate: Date | null = null;
+  let immediate = false;
+  if (laterAmount > 0) {
+    const checkIn = new Date(`${reservation.check_in}T12:00:00`);
+    dueDate = new Date(checkIn.getTime() - 2 * 24 * 60 * 60 * 1000);
+    // Référence : date de la demande (created_at) ou maintenant
+    const ref = reservation.created_at ? new Date(reservation.created_at) : new Date();
+    const msUntilDue = dueDate.getTime() - ref.getTime();
+    immediate = msUntilDue < 24 * 60 * 60 * 1000; // < 1 jour
+  }
+
+  return { dueNow, laterAmount, remainingAmount, dueDate, immediate, settled };
+}
+
 /** Optimise automatiquement les URLs d'images (Unsplash / Supabase) avec format WebP et compression */
 export function optimizeImageUrl(url: string, width = 800, quality = 75): string {
   if (!url || typeof url !== "string") return url;

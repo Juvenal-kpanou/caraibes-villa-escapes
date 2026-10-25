@@ -7,6 +7,14 @@ import { Reveal } from "@/components/site/Reveal";
 import { getReservationByReference, requestRefund } from "@/lib/reservations.functions";
 import { ReservationVoucher } from "@/components/site/ReservationVoucher";
 import type { VoucherReservation } from "@/components/site/ReservationVoucher";
+import {
+  BALANCE_NOTICE,
+  CAUTION_NOTICE,
+  computeBalance,
+  computeBreakdown,
+  paymentOptionLabel,
+  requiresDeposit,
+} from "@/lib/site";
 import { STATUS_LABELS, formatDateFr, formatEUR } from "@/lib/villas";
 
 export const Route = createFileRoute("/ma-reservation")({
@@ -41,6 +49,128 @@ const STATUS_STYLES: Record<string, string> = {
   refund_rejected: "bg-destructive/10 text-destructive font-semibold",
 };
 
+/** Détail du montant dans la page de suivi : lit les valeurs enregistrées, repli par recalcul. */
+function TrackingBreakdown({ reservation }: {
+  reservation: {
+    guests: number;
+    nights: number;
+    price_per_person: number;
+    price_per_night: number;
+    cleaning_fee: number;
+    deposit: number;
+    total_amount: number;
+    amount_due_now: number;
+    amount_paid: number;
+    payment_option: string;
+    check_in: string;
+    created_at: string;
+    standard_amount?: number | null;
+    surcharge_amount?: number | null;
+    pricing_threshold_used?: number | null;
+    villas?: { capacity?: number | null; pricing_threshold?: number | null } | null;
+  };
+}) {
+  const r = reservation;
+  const cleaningFee = Number(r.cleaning_fee ?? 0);
+
+  // Lire les valeurs enregistrées, ou recalculer en repli (anciennes réservations)
+  let standardAmount: number;
+  let surchargeAmount: number;
+  let hasSurcharge: boolean;
+  if (r.standard_amount != null && r.surcharge_amount != null) {
+    standardAmount = Number(r.standard_amount);
+    surchargeAmount = Number(r.surcharge_amount);
+    hasSurcharge = surchargeAmount > 0;
+  } else {
+    const threshold = r.pricing_threshold_used ?? r.villas?.pricing_threshold;
+    const capacity = r.villas?.capacity;
+    const bd = computeBreakdown(Number(r.price_per_person), r.guests, r.nights, threshold, capacity, cleaningFee);
+    standardAmount = bd.standardAmount;
+    surchargeAmount = bd.surchargeAmount;
+    hasSurcharge = bd.hasSurcharge;
+  }
+
+  const balance = computeBalance(r);
+  const hasDeposit = requiresDeposit(r.payment_option);
+  const caution = Number(r.deposit);
+
+  return (
+    <div className="rounded-2xl bg-secondary/50 p-4 sm:p-5 min-w-0 space-y-3">
+      <h3 className="font-semibold">Détail du montant</h3>
+      <dl className="space-y-2 text-sm">
+        {hasSurcharge ? (
+          <>
+            <div className="flex justify-between gap-2 flex-wrap text-muted-foreground">
+              <dt>Séjour (tarif normal)</dt>
+              <dd>{formatEUR(standardAmount)}</dd>
+            </div>
+            <div className="flex justify-between gap-2 flex-wrap text-amber-800 font-medium">
+              <dt>Majoration +15 %</dt>
+              <dd>{formatEUR(surchargeAmount)}</dd>
+            </div>
+          </>
+        ) : (
+          <div className="flex justify-between gap-2 flex-wrap text-muted-foreground">
+            <dt>Séjour</dt>
+            <dd>{formatEUR(standardAmount)}</dd>
+          </div>
+        )}
+        <div className="flex justify-between gap-2 flex-wrap text-muted-foreground">
+          <dt>Frais de ménage</dt>
+          <dd>{formatEUR(cleaningFee)}</dd>
+        </div>
+        <div className="flex justify-between gap-2 flex-wrap border-t border-border pt-2 font-display text-lg">
+          <dt>Total du séjour</dt>
+          <dd>{formatEUR(r.total_amount)}</dd>
+        </div>
+      </dl>
+
+      {/* Caution */}
+      <p className="text-xs text-muted-foreground">
+        <span className="font-semibold">Caution {formatEUR(caution)}</span>
+        {hasDeposit
+          ? ` — incluse dans le montant à régler maintenant. ${CAUTION_NOTICE}`
+          : ` — à régler sur place à l'arrivée. ${CAUTION_NOTICE}`}
+      </p>
+
+      {/* À régler maintenant */}
+      <div className="rounded-xl border border-primary/40 bg-primary/5 px-3 py-2.5 space-y-1">
+        <p className="font-semibold text-sm">
+          <i className="fa-solid fa-euro-sign mr-1.5 text-primary" aria-hidden="true" />
+          À régler maintenant : {formatEUR(balance.dueNow)}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {paymentOptionLabel(r.payment_option)}
+        </p>
+      </div>
+
+      {/* Solde */}
+      {balance.laterAmount > 0 ? (
+        <div className="rounded-xl border border-amber-400/40 bg-amber-50/60 dark:bg-amber-900/10 px-3 py-2 space-y-1 text-xs">
+          <p className="font-semibold text-foreground">
+            Solde restant à régler : {formatEUR(balance.laterAmount)}
+          </p>
+          {balance.immediate ? (
+            <p className="text-amber-800 font-medium">
+              <i className="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true" />
+              À régler immédiatement (arrivée dans moins de 48 h).
+            </p>
+          ) : balance.dueDate ? (
+            <p className="text-muted-foreground">
+              Au plus tard le <strong>{formatDateFr(balance.dueDate)}</strong> (48 h avant l&apos;arrivée).
+            </p>
+          ) : null}
+          <p className="text-muted-foreground italic">{BALANCE_NOTICE}</p>
+        </div>
+      ) : (
+        <div className="rounded-xl bg-palm/10 px-3 py-2 text-center text-xs font-semibold text-palm">
+          Solde payé intégralement ✓
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MyReservationPage() {
   const [reference, setReference] = useState("");
   const [email, setEmail] = useState("");
@@ -71,18 +201,27 @@ function MyReservationPage() {
     | {
         reference: string;
         guest_name: string;
+        guest_email?: string;
+        guest_phone?: string;
         guest_address?: string | null;
         guests: number;
         check_in: string;
         check_out: string;
         nights: number;
         price_per_night: number;
+        price_per_person: number;
         cleaning_fee: number;
         deposit: number;
         total_amount: number;
+        amount_due_now: number;
+        amount_paid: number;
+        payment_option: string;
+        standard_amount?: number | null;
+        surcharge_amount?: number | null;
+        pricing_threshold_used?: number | null;
         status: string;
         created_at: string;
-        villas: { name: string; location: string; images: string[] } | null;
+        villas: { name: string; location: string; capacity?: number | null; pricing_threshold?: number | null; images: string[] } | null;
       }
     | null
     | undefined;
@@ -233,29 +372,7 @@ function MyReservationPage() {
                   </dl>
                 </div>
 
-                <div className="rounded-2xl bg-secondary/50 p-4 sm:p-5 min-w-0">
-                  <h3 className="font-semibold">Détail du montant</h3>
-                  <dl className="mt-3 space-y-2 text-sm">
-                    <div className="flex justify-between gap-2 flex-wrap">
-                      <dt className="text-muted-foreground">
-                        {formatEUR(reservation.price_per_night)} × {reservation.nights} nuit
-                        {reservation.nights > 1 ? "s" : ""}
-                      </dt>
-                      <dd>{formatEUR(reservation.price_per_night * reservation.nights)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-2 flex-wrap">
-                      <dt className="text-muted-foreground">Frais de ménage</dt>
-                      <dd>{formatEUR(reservation.cleaning_fee)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-2 flex-wrap border-t border-border pt-2 font-display text-lg">
-                      <dt>Total</dt>
-                      <dd>{formatEUR(reservation.total_amount)}</dd>
-                    </div>
-                    <p className="pt-1 text-xs text-muted-foreground">
-                      Caution de {formatEUR(reservation.deposit)} remise sur place à l'arrivée.
-                    </p>
-                  </dl>
-                </div>
+                <TrackingBreakdown reservation={reservation} />
               </div>
             </div>
 
@@ -408,8 +525,10 @@ function MyReservationPage() {
                   Demande expirée
                 </p>
                 <p className="mt-2">
-                  Le délai de 72h pour la validation du virement est dépassé. Les dates du séjour
+                <p className="mt-2">
+                  Le délai pour la validation du virement a expiré. Les dates du séjour
                   ont été automatiquement libérées dans le calendrier public.
+                </p>
                 </p>
               </div>
             )}
