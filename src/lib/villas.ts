@@ -184,6 +184,7 @@ export function nightsBetween(from: Date, to: Date) {
 
 export const STATUS_LABELS: Record<string, string> = {
   pending: "En attente de vérification",
+  accepted: "Demande validée",
   confirmed: "Virement confirmé",
   unfulfilled: "Demande non aboutie",
   expired: "Expirée",

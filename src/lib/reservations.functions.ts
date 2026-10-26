@@ -289,6 +289,7 @@ export const updateReservationStatus = createServerFn({ method: "POST" })
         id: z.string().uuid(),
         status: z.enum([
           "pending",
+          "accepted",
           "confirmed",
           "unfulfilled",
           "expired",
@@ -301,6 +302,15 @@ export const updateReservationStatus = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
+    // 0️⃣ Verify admin role
+    const { data: userData, error: userError } = await context.supabase.auth.getUser();
+    if (userError) throw new Error(userError.message);
+    const userId = userData?.user?.id;
+    if (!userId) throw new Error("Accès refusé");
+    const { data: roleRes, error: roleError } = await context.supabase.rpc("has_role", { _role: "admin", _user_id: userId });
+    if (roleError) throw new Error(roleError.message);
+    if (!roleRes) throw new Error("Accès refusé");
+
     const { data: current, error: readError } = await context.supabase
       .from("reservations")
       .select("amount_due_now, amount_paid")
@@ -310,20 +320,24 @@ export const updateReservationStatus = createServerFn({ method: "POST" })
 
     const patch: {
       status: string;
-      confirmed_at: string | null;
+      accepted_at?: string | null;
+      confirmed_at?: string | null;
       amount_paid?: number;
       refund_processed_at?: string;
-    } = {
-      status: data.status,
-      confirmed_at: data.status === "confirmed" ? new Date().toISOString() : null,
-    };
+    } = { status: data.status };
+    if (data.status === "accepted") {
+      patch.accepted_at = new Date().toISOString();
+    }
+    if (data.status === "pending" || data.status === "accepted") {
+      patch.confirmed_at = null;
+    }
     if (data.status === "confirmed") {
+      patch.confirmed_at = new Date().toISOString();
       patch.amount_paid = Number(current?.amount_due_now ?? 0);
     }
     if (data.status === "refunded" || data.status === "refund_rejected") {
       patch.refund_processed_at = new Date().toISOString();
     }
-
     const { error } = await context.supabase.from("reservations").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -380,5 +394,65 @@ export const deleteReservation = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true, reference: current.reference };
+  });
+
+/** Admin : bloquer les dates d'une réservation (nuit d'arrivée incluse, nuit de départ excluse). */
+export const blockReservationDates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid() }).parse(data)
+  )
+  .handler(async ({ data, context }) => {
+    // 0️⃣ Verify admin role
+    const { data: userData, error: userError } = await context.supabase.auth.getUser();
+    if (userError) throw new Error(userError.message);
+    const userId = userData?.user?.id;
+    if (!userId) throw new Error("Accès refusé");
+    const { data: roleRes, error: roleError } = await context.supabase.rpc("has_role", {
+      _role: "admin",
+      _user_id: userId,
+    });
+    if (roleError) throw new Error(roleError.message);
+    if (!roleRes) throw new Error("Accès refusé");
+
+    // 1️⃣ Fetch reservation details
+    const { data: reservation, error: fetchError } = await context.supabase
+      .from("reservations")
+      .select("check_in, check_out, villa_id, reference")
+      .eq("id", data.id)
+      .single();
+    if (fetchError) throw new Error(fetchError.message);
+    if (!reservation) throw new Error("Réservation introuvable.");
+
+    // 2️⃣ Compute dates to block (arrival inclusive, departure exclusive)
+    const dates = eachDate(reservation.check_in, reservation.check_out);
+    if (dates.length === 0) return { ok: true };
+
+    // 3️⃣ Remove any manual overrides for these dates
+    const { error: deleteOverridesError } = await context.supabase
+      .from("date_overrides")
+      .delete()
+      .in("date", dates)
+      .eq("villa_id", reservation.villa_id);
+    // Ignore missing table error
+    if (deleteOverridesError && !deleteOverridesError.message.includes("relation \"date_overrides\" does not exist")) {
+      throw new Error(deleteOverridesError.message);
+    }
+
+    // 4️⃣ Prepare insert payloads
+    const inserts = dates.map((d) => ({
+      date: d,
+      villa_id: reservation.villa_id,
+      reason: `Réservation ${reservation.reference}`,
+    }));
+
+    // 5️⃣ Upsert blocked dates (ignore duplicates)
+    const { error: insertError } = await context.supabase
+      .from("blocked_dates")
+      .upsert(inserts, { onConflict: "villa_id,date", ignoreDuplicates: true });
+    if (insertError) throw new Error(insertError.message);
+
+    // 6️⃣ Return success (UI will display "Dates bloquées ✓")
+    return { ok: true };
   });
 

@@ -7,7 +7,7 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { VillaPhotoUploader } from "@/components/site/VillaPhotoUploader";
 import { AvailabilityCalendar } from "@/components/site/AvailabilityCalendar";
 import { supabase } from "@/integrations/supabase/client";
-import { updateReservationStatus, deleteReservation } from "@/lib/reservations.functions";
+import { updateReservationStatus, deleteReservation, blockReservationDates } from "@/lib/reservations.functions";
 import {
   STATUS_LABELS,
   bankSettingsQuery,
@@ -16,7 +16,7 @@ import {
   villasQuery,
   type Villa,
 } from "@/lib/villas";
-import { computeTotal, computeVillaNightlyPrice, getVillaStandardCapacity } from "@/lib/site";
+import { computeTotal, computeVillaNightlyPrice, getVillaStandardCapacity, computeBalance } from "@/lib/site";
 
 export const Route = createFileRoute("/_authenticated/gestion")({
   ssr: false,
@@ -147,6 +147,17 @@ function GestionPage() {
 function ReservationsPanel() {
   const queryClient = useQueryClient();
   const updateStatus = useServerFn(updateReservationStatus);
+  const blockDates = useServerFn(blockReservationDates);
+  const blockDatesHandler = async (id: string) => {
+    try {
+      await blockDates({ data: { id } });
+      toast.success('Dates bloquées ✓');
+      queryClient.invalidateQueries({ queryKey: ["admin-reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["unavailable"] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   const deleteRes = useServerFn(deleteReservation);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -164,17 +175,51 @@ function ReservationsPanel() {
 
   async function setStatus(
     id: string,
-    status: "pending" | "confirmed" | "unfulfilled" | "expired" | "cancelled",
+    status: "pending" | "accepted" | "confirmed" | "unfulfilled" | "expired" | "cancelled",
   ) {
     try {
+      // Update status
       await updateStatus({ data: { id, status } });
-      if (status === "confirmed") {
+
+      // Fetch the updated reservation to check for overlaps and villa info
+      const { data: reservation, error: fetchError } = await supabase
+        .from("reservations")
+        .select("id, villa_id, check_in, check_out, status")
+        .eq("id", id)
+        .single();
+      if (fetchError) throw new Error(fetchError.message);
+
+      // Overlap alert for pending or accepted reservations
+      if (status === "pending" || status === "accepted") {
+        const { data: overlapping, error: overlapError } = await supabase
+          .from("reservations")
+          .select("id, reference")
+          .neq("id", id)
+          .eq("villa_id", reservation.villa_id)
+          .in("status", ["pending", "confirmed", "accepted"])
+          .filter("check_in", "lte", reservation.check_out)
+          .filter("check_out", "gte", reservation.check_in);
+        if (overlapError) throw new Error(overlapError.message);
+        if (overlapping && overlapping.length > 0) {
+          toast.warning(
+            `Attention : ${overlapping.length} réservation(s) en conflit détectée(s) pour cette villa.`,
+          );
+        }
+      }
+
+      // Success toasts per status
+      if (status === "accepted") {
+        toast.success("Demande validée ! Vous pouvez désormais bloquer les dates ou confirmer le virement.");
+      } else if (status === "confirmed") {
         toast.success("Virement confirmé ! La réservation est maintenant enregistrée.");
-      } else if (status === "unfulfilled") {
-        toast.success("La demande a été marquée comme 'Demande non aboutie'.");
+      } else if (status === "unfulfilled" || status === "cancelled" || status === "expired") {
+        toast.success("Statut mis à jour");
+        toast.info("Pense à débloquer les dates si elles étaient bloquées.");
       } else {
         toast.success("Statut mis à jour");
       }
+
+      // Invalidate queries to refresh UI
       queryClient.invalidateQueries({ queryKey: ["admin-reservations"] });
       queryClient.invalidateQueries({ queryKey: ["unavailable"] });
     } catch (error) {
@@ -289,6 +334,24 @@ function ReservationsPanel() {
               <p className="font-semibold">
                 Total {formatEUR(Number(r.total_amount))} · caution {formatEUR(Number(r.deposit))}
               </p>
+              {/* Amount due now and balance */}
+              {(() => {
+                const balance = computeBalance(r);
+                return (
+                  <div className="mt-2 space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span className="font-medium">À régler maintenant</span>
+                      <span>{formatEUR(balance.dueNow)}</span>
+                    </div>
+                    {balance.laterAmount > 0 && (
+                      <div className="flex justify-between">
+                        <span className="font-medium">Solde restant</span>
+                        <span>{formatEUR(balance.laterAmount)}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             <div className="mt-4 flex flex-col items-start gap-2 md:mt-0 md:items-end">
               <span
@@ -311,11 +374,47 @@ function ReservationsPanel() {
                   <>
                     <button
                       type="button"
+                      onClick={() => setStatus(r.id, "accepted")}
+                      className="rounded-full bg-palm/15 px-4 py-2 text-xs font-semibold text-palm transition-colors hover:bg-palm hover:text-primary-foreground"
+                    >
+                      <i className="fa-solid fa-check mr-1.5" aria-hidden="true" />
+                      Valider la demande
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => blockDatesHandler(r.id)}
+                      className="rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
+                    >
+                      <i className="fa-solid fa-calendar-xmark mr-1.5" aria-hidden="true" />
+                      Bloquer ces dates
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStatus(r.id, "unfulfilled")}
+                      className="rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                    >
+                      <i className="fa-solid fa-circle-xmark mr-1.5" aria-hidden="true" />
+                      Marquer non aboutie
+                    </button>
+                  </>
+                )}
+                {r.status === "accepted" && (
+                  <>
+                    <button
+                      type="button"
                       onClick={() => setStatus(r.id, "confirmed")}
                       className="rounded-full bg-palm/15 px-4 py-2 text-xs font-semibold text-palm transition-colors hover:bg-palm hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-check mr-1.5" aria-hidden="true" />
-                      Valider le virement
+                      Confirmer le virement reçu
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => blockDates({ data: { id: r.id } })}
+                      className="rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
+                    >
+                      <i className="fa-solid fa-calendar-xmark mr-1.5" aria-hidden="true" />
+                      Bloquer ces dates
                     </button>
                     <button
                       type="button"
