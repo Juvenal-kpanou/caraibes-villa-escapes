@@ -100,7 +100,7 @@ export function ReservationVoucher({
   const isConfirmation = kind === "confirmation";
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-4 sm:p-6 shadow-soft print:border-0 print:shadow-none min-w-0 w-full overflow-hidden">
+    <div className="rounded-3xl border border-border bg-card p-4 sm:p-6 shadow-soft print:border-0 print:shadow-none min-w-0 w-full overflow-hidden overflow-x-auto">
 
       {/* ── En-tête ─────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
