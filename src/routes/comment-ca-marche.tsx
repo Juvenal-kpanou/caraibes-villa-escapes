@@ -29,7 +29,7 @@ const STEPS = [
   {
     icon: "fa-solid fa-house-chimney-window",
     title: "1. Choisissez votre villa",
-    text: "Parcourez le catalogue et comparez capacité, équipements et tarifs. Chaque villa indique le nombre maximum de voyageurs autorisé.",
+    text: "Parcourez le catalogue et comparez capacité, équipements et tarifs. Chaque villa indique sa capacité maximale totale (adultes et enfants compris).",
   },
   {
     icon: "fa-solid fa-calendar-days",
@@ -39,7 +39,7 @@ const STEPS = [
   {
     icon: "fa-solid fa-paper-plane",
     title: "3. Envoyez votre demande",
-    text: "Renseignez vos coordonnées et le nombre de voyageurs. Votre demande est enregistrée avec une référence unique au format ANT-XXXXXX.",
+    text: "Renseignez vos coordonnées, le nombre d'adultes et le nombre d'enfants. Les enfants sont gratuits (tout en comptant dans la capacité maximale), et les adultes au-delà du nombre d'adultes au tarif normal de la villa paient +15 %. Votre demande est enregistrée avec une référence unique au format ANT-XXXXXXXXXX.",
   },
   {
     icon: "fa-solid fa-building-columns",
@@ -63,8 +63,8 @@ const FAQ = [
     a: "Non. Les dates sont réservées à titre provisoire tant que le virement n'est pas reçu. La réservation devient ferme après validation manuelle par notre équipe.",
   },
   {
-    q: "Puis-je dépasser la capacité indiquée ?",
-    a: "Oui, dans la limite de la capacité maximale de la villa. Au-delà d'un certain seuil de voyageurs, une majoration de 15% s'applique sur le tarif par personne et par nuit pour les personnes supplémentaires.",
+    q: "Comment sont gérés les enfants, la capacité maximale et la majoration ?",
+    a: "Les enfants sont gratuits (aucun âge demandé), mais ils comptent dans la capacité maximale totale de la villa : le total adultes + enfants ne peut jamais dépasser cette capacité. Le tarif s'applique uniquement aux adultes : jusqu'au nombre d'adultes au tarif normal défini par la villa, vous payez le tarif normal ; les adultes au-delà paient +15 %.",
   },
   {
     q: "Comment suivre mon dossier ?",

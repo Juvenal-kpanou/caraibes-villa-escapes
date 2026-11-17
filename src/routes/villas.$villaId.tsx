@@ -114,7 +114,16 @@ function VillaDetailPage() {
     checkIn: null,
     checkOut: null,
   });
-  const [form, setForm] = useState({ name: "", email: "", phone: "", address: "", guests: 2 });
+  const [form, setForm] = useState(() => ({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    guests: villa ? Math.min(2, Math.max(1, villa.capacity)) : 2,
+    children: 0,
+  }));
+  const [guestsInput, setGuestsInput] = useState<string | null>(null);
+  const [childrenInput, setChildrenInput] = useState<string | null>(null);
   const [paymentOption, setPaymentOption] = useState<PaymentOption>("full_with_deposit");
   const [reference, setReference] = useState<string | null>(null);
   const [voucher, setVoucher] = useState<
@@ -163,6 +172,8 @@ function VillaDetailPage() {
     );
   }
 
+  const maxAdults = Math.max(1, villa.capacity - form.children);
+  const maxChildren = Math.max(0, villa.capacity - form.guests);
   const breakdown = computeBreakdown(
     Number(villa.price_per_person),
     form.guests,
@@ -171,8 +182,8 @@ function VillaDetailPage() {
     villa.capacity,
     Number(villa.cleaning_fee ?? 0),
   );
-  const total      = breakdown.total;
-  const dueNow     = computeDueNow(paymentOption, total, Number(villa.deposit));
+  const total = breakdown.total;
+  const dueNow = computeDueNow(paymentOption, total, Number(villa.deposit));
   const commitment = computeCommitment(paymentOption, total, Number(villa.deposit));
 
   return (
@@ -275,11 +286,10 @@ function VillaDetailPage() {
                 {images.map((_, i) => (
                   <span
                     key={i}
-                    className={`rounded-full transition-all duration-300 ${
-                      i === currentSlide
-                        ? "h-2 w-5 bg-white shadow-soft"
-                        : "h-1.5 w-1.5 bg-white/60"
-                    }`}
+                    className={`rounded-full transition-all duration-300 ${i === currentSlide
+                      ? "h-2 w-5 bg-white shadow-soft"
+                      : "h-1.5 w-1.5 bg-white/60"
+                      }`}
                   />
                 ))}
               </div>
@@ -295,11 +305,10 @@ function VillaDetailPage() {
                   type="button"
                   onClick={() => setCurrentSlide(i)}
                   aria-label={`Afficher la photo ${i + 1}`}
-                  className={`relative aspect-[4/3] h-16 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
-                    i === currentSlide
-                      ? "border-primary ring-2 ring-primary/30"
-                      : "border-transparent opacity-70 hover:opacity-100"
-                  }`}
+                  className={`relative aspect-[4/3] h-16 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${i === currentSlide
+                    ? "border-primary ring-2 ring-primary/30"
+                    : "border-transparent opacity-70 hover:opacity-100"
+                    }`}
                 >
                   <img
                     src={optimizeImageUrl(img, 200, 70)}
@@ -452,6 +461,12 @@ function VillaDetailPage() {
                       toast.error("Veuillez indiquer votre adresse du domicile.");
                       return;
                     }
+                    if (form.guests < 1 || form.children < 0 || form.guests + form.children > villa.capacity) {
+                      toast.error(
+                        `Cette villa accueille au maximum ${villa.capacity} personnes (adultes et enfants compris).`,
+                      );
+                      return;
+                    }
 
                     mutation.mutate({
                       data: {
@@ -461,6 +476,7 @@ function VillaDetailPage() {
                         guestPhone: form.phone.trim(),
                         guestAddress: form.address.trim(),
                         guests: form.guests,
+                        children: form.children,
                         checkIn: range.checkIn,
                         checkOut: range.checkOut,
                         paymentOption,
@@ -474,11 +490,11 @@ function VillaDetailPage() {
                       <span className="text-sm font-normal text-muted-foreground"> / nuit</span>
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {formatEUR(villa.price_per_person)} / pers. / nuit (base{" "}
-                      {getVillaStandardCapacity(villa)} pers.)
+                      {formatEUR(villa.price_per_person)} / adulte / nuit (base{" "}
+                      {getVillaStandardCapacity(villa)} adultes)
                       {villa.pricing_threshold && villa.pricing_threshold > 0
-                        ? ` · majoration +15% au-delà de ${villa.pricing_threshold} pers.`
-                        : ""}
+                        ? ` · majoration +15 % au-delà de ${villa.pricing_threshold} adultes · enfants gratuits`
+                        : " · enfants gratuits"}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       Caution {formatEUR(villa.deposit)} · {SCHEDULE_LABEL}
@@ -494,11 +510,10 @@ function VillaDetailPage() {
                           key={opt.key}
                           type="button"
                           onClick={() => setPaymentOption(opt.key)}
-                          className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left text-sm transition-all duration-300 ${
-                            active
-                              ? "border-primary bg-primary/5 shadow-soft"
-                              : "border-border hover:border-primary/50"
-                          }`}
+                          className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left text-sm transition-all duration-300 ${active
+                            ? "border-primary bg-primary/5 shadow-soft"
+                            : "border-border hover:border-primary/50"
+                            }`}
                         >
                           <i className={`${opt.icon} mt-0.5 text-primary`} aria-hidden="true" />
                           <span>
@@ -526,37 +541,45 @@ function VillaDetailPage() {
                         </p>
                         {breakdown.hasSurcharge ? (
                           <div className="mt-2 space-y-1 text-xs text-muted-foreground border-b border-border/50 pb-2">
-                            <div className="flex justify-between">
+                            <div className="flex justify-between gap-2">
                               <span>
-                                {breakdown.standardGuests} pers. × {nights} nuit
+                                {breakdown.standardGuests} adulte
+                                {breakdown.standardGuests > 1 ? "s" : ""} × {nights} nuit
                                 {nights > 1 ? "s" : ""} ×{" "}
                                 {formatEUR(breakdown.standardPricePerPerson)}
                               </span>
                               <span>{formatEUR(breakdown.standardAmount)}</span>
                             </div>
-                            <div className="flex justify-between text-amber-800 font-medium">
+                            <div className="flex justify-between gap-2 text-amber-800 font-medium">
                               <span>
-                                + {breakdown.surchargedGuests} pers. × {nights} nuit
+                                + {breakdown.surchargedGuests} adulte
+                                {breakdown.surchargedGuests > 1 ? "s" : ""} × {nights} nuit
                                 {nights > 1 ? "s" : ""} ×{" "}
-                                {formatEUR(breakdown.surchargedPricePerPerson)} (+15%)
+                                {formatEUR(breakdown.surchargedPricePerPerson)} (+15 %)
                               </span>
                               <span>{formatEUR(breakdown.surchargeAmount)}</span>
                             </div>
                           </div>
                         ) : (
-                          <p className="mt-2 flex justify-between text-muted-foreground">
+                          <p className="mt-2 flex justify-between gap-2 text-muted-foreground">
                             <span>
-                              {form.guests} personne{form.guests > 1 ? "s" : ""} × {nights} nuit
+                              {form.guests} adulte{form.guests > 1 ? "s" : ""} × {nights} nuit
                               {nights > 1 ? "s" : ""} × {formatEUR(villa.price_per_person)}
                             </span>
                             <span>{formatEUR(breakdown.standardAmount)}</span>
                           </p>
                         )}
-                        <p className="mt-2 flex justify-between text-muted-foreground">
+                        {form.children > 0 && (
+                          <p className="mt-2 flex justify-between gap-2 text-muted-foreground">
+                            <span>Enfants (gratuits) : {form.children}</span>
+                            <span>{formatEUR(0)}</span>
+                          </p>
+                        )}
+                        <p className="mt-2 flex justify-between gap-2 text-muted-foreground">
                           <span>Frais de ménage</span>
                           <span>{formatEUR(breakdown.cleaningFee)}</span>
                         </p>
-                        <p className="flex justify-between font-semibold text-foreground border-t border-border pt-1.5 mt-1">
+                        <p className="flex justify-between gap-2 font-semibold text-foreground border-t border-border pt-1.5 mt-1">
                           <span>Total séjour</span>
                           <span>{formatEUR(total)}</span>
                         </p>
@@ -585,48 +608,116 @@ function VillaDetailPage() {
                   </div>
 
                   <div className="space-y-3">
-                    <input
-                      required
-                      placeholder="Nom et prénom"
-                      value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                    />
-                    <input
-                      required
-                      type="email"
-                      placeholder="Adresse e-mail"
-                      value={form.email}
-                      onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                    />
-                    <input
-                      required
-                      type="tel"
-                      placeholder="Téléphone"
-                      value={form.phone}
-                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                    />
-                    <input
-                      required
-                      placeholder="Adresse du domicile"
-                      value={form.address}
-                      onChange={(e) => setForm({ ...form, address: e.target.value })}
-                      className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                    />
-                    <label className="flex items-center justify-between gap-3 rounded-full border border-border px-4 py-2 text-sm">
-                      <span className="text-muted-foreground">Voyageurs</span>
+                    <label className="block space-y-1.5 text-sm">
+                      <span className="block text-xs font-medium text-muted-foreground">
+                        Nom et Prénom
+                      </span>
                       <input
-                        type="number"
-                        min={1}
-                        max={Math.max(villa.capacity * 2, (villa.pricing_threshold || 0) + 10, 30)}
-                        value={form.guests}
-                        onChange={(e) => setForm({ ...form, guests: Number(e.target.value) })}
-                        className="w-16 bg-transparent text-right outline-none font-semibold text-primary"
+                        required
+                        placeholder="Nom et Prénom"
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        className="w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary"
                       />
                     </label>
+                    <label className="block space-y-1.5 text-sm">
+                      <span className="block text-xs font-medium text-muted-foreground">
+                        Adresse e‑mail
+                      </span>
+                      <input
+                        required
+                        type="email"
+                        placeholder="votre@email.com"
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        className="w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary"
+                      />
+                    </label>
+                    <label className="block space-y-1.5 text-sm">
+                      <span className="block text-xs font-medium text-muted-foreground">
+                        Téléphone
+                      </span>
+                      <input
+                        required
+                        type="tel"
+                        placeholder="+590 690 12 34 56"
+                        value={form.phone}
+                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        className="w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary"
+                      />
+                      <span className="block text-xs text-muted-foreground">
+                        Format international, ex. +590 690 12 34 56
+                      </span>
+                    </label>
+                    <label className="block space-y-1.5 text-sm">
+                      <span className="block text-xs font-medium text-muted-foreground">
+                        Adresse du domicile
+                      </span>
+                      <input
+                        required
+                        placeholder="Adresse complète"
+                        value={form.address}
+                        onChange={(e) => setForm({ ...form, address: e.target.value })}
+                        className="w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary"
+                      />
+                    </label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="block space-y-1.5 text-sm">
+                        <span className="block text-xs font-medium text-muted-foreground">
+                          Adultes
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={maxAdults}
+                          value={guestsInput ?? String(form.guests)}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === "") {
+                              setGuestsInput("");
+                              return;
+                            }
+                            const parsed = Math.floor(Number(raw));
+                            if (Number.isNaN(parsed)) return;
+                            const clamped = Math.max(1, Math.min(maxAdults, parsed));
+                            setForm({ ...form, guests: clamped });
+                            setGuestsInput(clamped !== parsed ? String(clamped) : raw);
+                          }}
+                          onBlur={() => setGuestsInput(null)}
+                          className="w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-primary outline-none transition focus:border-primary"
+                        />
+                      </label>
+                      <label className="block space-y-1.5 text-sm">
+                        <span className="block text-xs font-medium text-muted-foreground">
+                          Enfants (gratuits)
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={maxChildren}
+                          value={childrenInput ?? String(form.children)}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === "") {
+                              setChildrenInput("");
+                              return;
+                            }
+                            const parsed = Math.floor(Number(raw));
+                            if (Number.isNaN(parsed)) return;
+                            const clamped = Math.max(0, Math.min(maxChildren, parsed));
+                            setForm({ ...form, children: clamped });
+                            setChildrenInput(clamped !== parsed ? String(clamped) : raw);
+                          }}
+                          onBlur={() => setChildrenInput(null)}
+                          className="w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-primary outline-none transition focus:border-primary"
+                        />
+                      </label>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Capacité maximale : {villa.capacity} personnes (adultes et enfants compris).
+                    </p>
                   </div>
+
 
                   <button
                     type="submit"

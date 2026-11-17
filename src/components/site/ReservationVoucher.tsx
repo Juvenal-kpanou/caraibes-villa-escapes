@@ -22,6 +22,7 @@ export type VoucherReservation = {
   guest_phone?: string;
   guest_address?: string | null;
   guests: number;
+  children?: number | null;
   check_in: string;
   check_out: string;
   nights: number;
@@ -173,36 +174,43 @@ export function ReservationVoucher({
           </p>
           <p>
             <span className="text-muted-foreground">Séjour : </span>
-            {reservation.guests} personne{reservation.guests > 1 ? "s" : ""} · {reservation.nights}{" "}
-            nuit{reservation.nights > 1 ? "s" : ""}
+            Adultes : {reservation.guests}, enfants : {Number(reservation.children ?? 0)} (gratuits) ·{" "}
+            {reservation.nights} nuit{reservation.nights > 1 ? "s" : ""}
           </p>
           <p className="text-xs text-muted-foreground">{SCHEDULE_LABEL}</p>
         </div>
 
         {/* Colonne droite : détail montant */}
-        <div className="space-y-2 rounded-2xl bg-secondary/50 p-4 sm:p-5 text-sm min-w-0 w-full">
+        <div className="space-y-2 rounded-2xl bg-secondary/50 p-4 sm:p-5 text-sm min-w-0 w-full overflow-x-auto">
           <p className="font-semibold">Détail du séjour</p>
 
           {/* Hébergement */}
           {bd.hasSurcharge ? (
             <div className="space-y-1 text-xs text-muted-foreground">
               <p className="break-words">
-                {bd.standardGuests} pers. × {reservation.nights} nuit{reservation.nights > 1 ? "s" : ""}{" "}
+                {bd.standardGuests} adulte{bd.standardGuests > 1 ? "s" : ""} × {reservation.nights} nuit{reservation.nights > 1 ? "s" : ""}{" "}
                 × {formatEUR(bd.standardPricePerPerson)}{" "}
                 = <strong className="text-foreground">{formatEUR(bd.standardAmount)}</strong>
               </p>
               <p className="text-amber-800 font-medium break-words">
-                + {bd.surchargedGuests} pers. × {reservation.nights} nuit{reservation.nights > 1 ? "s" : ""}{" "}
-                × {formatEUR(bd.surchargedPricePerPerson)} (+15%){" "}
+                + {bd.surchargedGuests} adulte{bd.surchargedGuests > 1 ? "s" : ""} × {reservation.nights} nuit{reservation.nights > 1 ? "s" : ""}{" "}
+                × {formatEUR(bd.surchargedPricePerPerson)} (+15 %){" "}
                 = <strong className="text-foreground">{formatEUR(bd.surchargeAmount)}</strong>
               </p>
             </div>
           ) : (
             <p className="text-muted-foreground break-words text-xs">
-              {reservation.guests} pers. × {reservation.nights} nuit{reservation.nights > 1 ? "s" : ""}{" "}
+              {reservation.guests} adulte{reservation.guests > 1 ? "s" : ""} × {reservation.nights} nuit{reservation.nights > 1 ? "s" : ""}{" "}
               × {formatEUR(Number(reservation.price_per_person))}{" "}
               = <strong className="text-foreground">{formatEUR(bd.standardAmount)}</strong>
             </p>
+          )}
+
+          {Number(reservation.children ?? 0) > 0 && (
+            <div className="flex justify-between gap-2 flex-wrap text-xs text-muted-foreground">
+              <span>Enfants (gratuits) : {Number(reservation.children ?? 0)}</span>
+              <span>{formatEUR(0)}</span>
+            </div>
           )}
 
           <div className="flex justify-between gap-2 flex-wrap text-xs text-muted-foreground">
@@ -293,7 +301,7 @@ export function ReservationVoucher({
 
       {/* ── Coordonnées bancaires ────────────────────────────────────── */}
       {bank && (
-        <div className="rounded-2xl border border-border bg-secondary/30 p-4 text-sm space-y-2">
+        <div className="rounded-2xl border border-border bg-secondary/30 p-4 text-sm space-y-2 overflow-x-auto">
           <p className="font-semibold">
             <i className="fa-solid fa-building-columns mr-2 text-primary" aria-hidden="true" />
             Coordonnées bancaires pour le virement

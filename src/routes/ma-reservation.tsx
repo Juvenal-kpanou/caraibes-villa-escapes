@@ -53,6 +53,7 @@ const STATUS_STYLES: Record<string, string> = {
 function TrackingBreakdown({ reservation }: {
   reservation: {
     guests: number;
+    children?: number | null;
     nights: number;
     price_per_person: number;
     price_per_night: number;
@@ -113,6 +114,12 @@ function TrackingBreakdown({ reservation }: {
           <div className="flex justify-between gap-2 flex-wrap text-muted-foreground">
             <dt>Séjour</dt>
             <dd>{formatEUR(standardAmount)}</dd>
+          </div>
+        )}
+        {Number(r.children ?? 0) > 0 && (
+          <div className="flex justify-between gap-2 flex-wrap text-muted-foreground">
+            <dt>Enfants (gratuits) : {Number(r.children ?? 0)}</dt>
+            <dd>{formatEUR(0)}</dd>
           </div>
         )}
         <div className="flex justify-between gap-2 flex-wrap text-muted-foreground">
@@ -205,6 +212,7 @@ function MyReservationPage() {
         guest_phone?: string;
         guest_address?: string | null;
         guests: number;
+        children?: number | null;
         check_in: string;
         check_out: string;
         nights: number;
@@ -256,8 +264,8 @@ function MyReservationPage() {
             className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-5 shadow-soft"
           >
             <div className="flex flex-col gap-3 sm:flex-row">
-              <label className="flex-1">
-                <span className="sr-only">Référence de réservation</span>
+                            <label className="flex items-center justify-between gap-3 rounded-full border border-border px-4 py-2 text-sm">
+                <span className="text-muted-foreground">Référence de réservation :</span>
                 <input
                   value={reference}
                   onChange={(e) => setReference(e.target.value.toUpperCase())}
@@ -265,16 +273,16 @@ function MyReservationPage() {
                   className="w-full rounded-full border border-border bg-background px-5 py-3 tracking-[0.12em] outline-none transition focus:border-primary"
                 />
               </label>
-              <label className="flex-1">
-                <span className="sr-only">E-mail du dossier</span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="votre@email.com"
-                  className="w-full rounded-full border border-border bg-background px-5 py-3 outline-none transition focus:border-primary"
-                />
-              </label>
+                              <label className="flex items-center justify-between gap-3 rounded-full border border-border px-4 py-2 text-sm">
+                  <span className="text-muted-foreground">E-mail du dossier :</span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="votre@email.com"
+                    className="w-full rounded-full border border-border bg-background px-5 py-3 outline-none transition focus:border-primary"
+                  />
+                </label>
             </div>
             <button
               type="submit"
@@ -355,7 +363,9 @@ function MyReservationPage() {
                     </div>
                     <div className="flex justify-between gap-4">
                       <dt className="text-muted-foreground">Voyageurs</dt>
-                      <dd className="font-semibold">{reservation.guests}</dd>
+                      <dd className="font-semibold text-right">
+                        Adultes : {reservation.guests}, enfants : {Number(reservation.children ?? 0)} (gratuits)
+                      </dd>
                     </div>
                     <div className="flex justify-between gap-4">
                       <dt className="text-muted-foreground">Titulaire</dt>

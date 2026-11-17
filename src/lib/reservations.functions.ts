@@ -18,13 +18,14 @@ const createSchema = z.object({
   guestPhone: z.string().trim().min(6).max(30),
   guestAddress: z.string().trim().max(255).optional().or(z.literal("")),
   guests: z.number().int().min(1).max(40),
+  children: z.number().int().min(0).max(40).default(0),
   checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   paymentOption: paymentOptionSchema,
 });
 
 const RESERVATION_FIELDS =
-  "id, reference, guest_name, guest_email, guest_phone, guest_address, guests, check_in, check_out, nights, price_per_night, price_per_person, cleaning_fee, deposit, total_amount, amount_due_now, amount_paid, payment_option, deposit_required, status, created_at, confirmed_at, accepted_at, standard_amount, surcharge_amount, pricing_threshold_used, refund_requested_at, refund_processed_at, villas(name, location, capacity, pricing_threshold, images)";
+  "id, reference, guest_name, guest_email, guest_phone, guest_address, guests, children, check_in, check_out, nights, price_per_night, price_per_person, cleaning_fee, deposit, total_amount, amount_due_now, amount_paid, payment_option, deposit_required, status, created_at, confirmed_at, accepted_at, standard_amount, surcharge_amount, pricing_threshold_used, refund_requested_at, refund_processed_at, villas(name, location, capacity, pricing_threshold, images)";
 
 function makeReference() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -69,11 +70,10 @@ export const createReservation = createServerFn({ method: "POST" })
     if (villaError) throw new Error(villaError.message);
     if (!villa) throw new Error("Cette villa n'est plus disponible.");
 
-    // Simple capacity check: the villa cannot host more guests than its capacity.
-    const maxAllowedGuests = villa.capacity;
-    if (data.guests > maxAllowedGuests) {
+    // Contrôle de capacité : adultes + enfants ne doivent jamais dépasser villa.capacity
+    if (data.guests + data.children > villa.capacity) {
       throw new Error(
-        `Cette villa accueille au maximum ${maxAllowedGuests} personnes. Merci d'ajuster le nombre de voyageurs.`,
+        `Cette villa accueille au maximum ${villa.capacity} personnes (adultes et enfants compris).`,
       );
     }
 
@@ -108,12 +108,12 @@ export const createReservation = createServerFn({ method: "POST" })
     if (pricePerPerson <= 0) {
       throw new Error("Le tarif de cette villa n'est pas encore renseigné.");
     }
-    const deposit     = Number(villa.deposit);
+    const deposit = Number(villa.deposit);
     const cleaningFee = Number(villa.cleaning_fee ?? 0);
-    const threshold   = (villa as { pricing_threshold?: number | null }).pricing_threshold;
-    const bd          = computeBreakdown(pricePerPerson, data.guests, nights, threshold, villa.capacity, cleaningFee);
-    const total       = bd.total;
-    const dueNow      = computeDueNow(data.paymentOption, total, deposit);
+    const threshold = (villa as { pricing_threshold?: number | null }).pricing_threshold;
+    const bd = computeBreakdown(pricePerPerson, data.guests, nights, threshold, villa.capacity, cleaningFee);
+    const total = bd.total;
+    const dueNow = computeDueNow(data.paymentOption, total, deposit);
 
     let reference = makeReference();
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -135,6 +135,7 @@ export const createReservation = createServerFn({ method: "POST" })
       guest_phone: data.guestPhone,
       guest_address: data.guestAddress || null,
       guests: data.guests,
+      children: data.children,
       check_in: data.checkIn,
       check_out: data.checkOut,
       nights,

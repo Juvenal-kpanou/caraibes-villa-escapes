@@ -118,11 +118,10 @@ function GestionPage() {
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`rounded-full px-5 py-2.5 text-sm transition-all ${
-                tab === t.key
+              className={`rounded-full px-5 py-2.5 text-sm transition-all ${tab === t.key
                   ? "gradient-lagoon font-semibold text-primary-foreground shadow-soft"
                   : "border border-border hover:bg-secondary"
-              }`}
+                }`}
             >
               <i className={`${t.icon} mr-2`} aria-hidden="true" />
               {t.label}
@@ -298,6 +297,9 @@ function ReservationsPanel() {
           check_out: string;
           nights: number;
           guests: number;
+          children?: number | null;
+          payment_option: string;
+          amount_paid: number;
           total_amount: number;
           deposit: number;
           guest_name: string;
@@ -329,7 +331,7 @@ function ReservationsPanel() {
               </p>
               <p className="text-muted-foreground">
                 Du {formatDateFr(r.check_in)} au {formatDateFr(r.check_out)} · {r.nights} nuits ·{" "}
-                {r.guests} voyageurs
+                Adultes : {r.guests}, enfants : {Number(r.children ?? 0)} (gratuits)
               </p>
               <p className="font-semibold">
                 Total {formatEUR(Number(r.total_amount))} · caution {formatEUR(Number(r.deposit))}
@@ -355,8 +357,7 @@ function ReservationsPanel() {
             </div>
             <div className="mt-4 flex flex-col items-start gap-2 md:mt-0 md:items-end">
               <span
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  r.status === "pending"
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${r.status === "pending"
                     ? "bg-amber-100 text-amber-900 border border-amber-300"
                     : r.status === "confirmed"
                       ? "bg-palm/15 text-palm"
@@ -365,7 +366,7 @@ function ReservationsPanel() {
                         : r.status === "expired"
                           ? "bg-muted text-muted-foreground"
                           : "bg-secondary text-secondary-foreground"
-                }`}
+                  }`}
               >
                 {STATUS_LABELS[r.status] ?? r.status}
               </span>
@@ -496,9 +497,16 @@ function VillasPanel() {
       toast.error("Veuillez indiquer la commune de la villa (ex: Sainte-Anne).");
       return;
     }
+    const capacityVal = Math.max(1, Number(editing.capacity) || 1);
+    const thresholdVal = Number(editing.pricing_threshold) || 0;
+    if (thresholdVal > capacityVal) {
+      toast.error(
+        `Le nombre d'adultes au tarif normal (${thresholdVal}) ne peut pas être supérieur à la capacité maximale totale (${capacityVal}).`,
+      );
+      return;
+    }
     setSaving(true);
     try {
-      const thresholdVal = Number(editing.pricing_threshold);
       const payload = {
         name: editing.name.trim(),
         location: editing.location.trim(),
@@ -507,7 +515,7 @@ function VillasPanel() {
           .split("\n")
           .map((s) => s.trim())
           .filter(Boolean),
-        capacity: Math.max(1, Number(editing.capacity) || 1),
+        capacity: capacityVal,
         bedrooms: Math.max(1, Number(editing.bedrooms) || 1),
         bathrooms: Math.max(1, Number(editing.bathrooms) || 1),
         beds: Math.max(1, Number(editing.beds) || 1),
@@ -519,7 +527,7 @@ function VillasPanel() {
           .filter(Boolean),
         price_per_night: computeVillaNightlyPrice({
           price_per_person: Math.max(0, Number(editing.price_per_person) || 0),
-          capacity: Math.max(1, Number(editing.capacity) || 1),
+          capacity: capacityVal,
           pricing_threshold: thresholdVal > 0 ? thresholdVal : null,
         }),
         price_per_person: Math.max(0, Number(editing.price_per_person) || 0),
@@ -625,9 +633,9 @@ function VillasPanel() {
             images={
               typeof editing.images === "string"
                 ? editing.images
-                    .split("\n")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
+                  .split("\n")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
                 : Array.isArray(editing.images)
                   ? editing.images
                   : []
@@ -642,7 +650,7 @@ function VillasPanel() {
           />
           <div className="grid gap-3 md:grid-cols-3">
             <label className="text-xs text-muted-foreground">
-              Voyageurs max
+              Capacité maximale totale (adultes + enfants)
               <input
                 type="number"
                 min={1}
@@ -695,7 +703,7 @@ function VillasPanel() {
               />
             </label>
             <label className="text-xs text-muted-foreground">
-              Seuil avant majoration (+15%)
+              Adultes au tarif normal (au-delà : +15 %)
               <input
                 type="number"
                 min={0}
@@ -707,6 +715,12 @@ function VillasPanel() {
                 }
               />
             </label>
+            {Number(editing.pricing_threshold) > (Number(editing.capacity) || 1) && (
+              <div className="col-span-full rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive">
+                <i className="fa-solid fa-circle-exclamation mr-1.5" aria-hidden="true" />
+                Le nombre d&apos;adultes au tarif normal ({editing.pricing_threshold}) ne peut pas être supérieur à la capacité maximale totale ({editing.capacity || 1}). L&apos;enregistrement est bloqué.
+              </div>
+            )}
             {(() => {
               const p = Number(editing.price_per_person) || 0;
               const cap = Number(editing.capacity) || 1;

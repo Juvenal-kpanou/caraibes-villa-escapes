@@ -103,6 +103,7 @@ export type Database = {
           amount_paid: number;
           check_in: string;
           check_out: string;
+          children: number;
           cleaning_fee: number;
           confirmed_at: string | null;
           created_at: string;
@@ -137,6 +138,7 @@ export type Database = {
           amount_paid?: number;
           check_in: string;
           check_out: string;
+          children?: number;
           cleaning_fee: number;
           confirmed_at?: string | null;
           created_at?: string;
@@ -171,6 +173,7 @@ export type Database = {
           amount_paid?: number;
           check_in?: string;
           check_out?: string;
+          children?: number;
           cleaning_fee?: number;
           confirmed_at?: string | null;
           created_at?: string;
