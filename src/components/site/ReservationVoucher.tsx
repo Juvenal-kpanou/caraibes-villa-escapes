@@ -324,16 +324,46 @@ export function ReservationVoucher({
             Indiquez obligatoirement la référence{" "}
             <strong>{reservation.reference}</strong> dans le motif du virement.
           </p>
-          <p className="text-xs text-muted-foreground">
-            Après votre virement, envoyez le reçu par WhatsApp au{" "}
-            <a href={WHATSAPP_LINK} className="font-semibold text-foreground underline-offset-2 hover:underline">
-              {WHATSAPP_DISPLAY}
-            </a>
-            . Vous pouvez suivre l&apos;avancement de votre dossier sur la page{" "}
-            <strong>Ma réservation</strong> avec votre référence et votre adresse e-mail.
-          </p>
         </div>
       )}
+
+      {/* ── Instruction d'envoi par WhatsApp ─────────────────────────── */}
+      <div className="mt-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs text-muted-foreground space-y-1">
+        <p className="font-semibold text-foreground">
+          <i className="fa-brands fa-whatsapp mr-1.5 text-emerald-600" aria-hidden="true" />
+          Envoi sur WhatsApp
+        </p>
+        {isConfirmation ? (
+          <p>
+            Pour toute question ou transmission de reçu, contactez-nous sur WhatsApp au{" "}
+            <a
+              href={WHATSAPP_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-foreground underline-offset-2 hover:underline"
+            >
+              {WHATSAPP_DISPLAY}
+            </a>{" "}
+            en indiquant votre référence <strong>{reservation.reference}</strong>.
+          </p>
+        ) : (
+          <p>
+            Envoyez ce justificatif (capture d&apos;écran ou fichier téléchargé) sur WhatsApp au{" "}
+            <a
+              href={WHATSAPP_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-foreground underline-offset-2 hover:underline"
+            >
+              {WHATSAPP_DISPLAY}
+            </a>{" "}
+            en indiquant votre référence <strong>{reservation.reference}</strong> (pensez à joindre
+            vous-même le fichier ou la capture dans WhatsApp). Après votre virement, envoyez
+            également le reçu sur WhatsApp et suivez votre dossier sur la page{" "}
+            <strong>Suivre ma réservation</strong> avec votre référence et votre adresse e-mail.
+          </p>
+        )}
+      </div>
 
       {/* ── Pied de page : tampon + signature ───────────────────────── */}
       <div className="mt-5 flex flex-wrap items-end justify-between gap-6 border-t border-border pt-5">
@@ -353,4 +383,203 @@ export function ReservationVoucher({
       </div>
     </div>
   );
+}
+
+export type VoucherBankInfo = {
+  account_holder: string;
+  bank_name: string;
+  iban: string;
+  bic: string;
+};
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Génère et télécharge le justificatif de réservation au format HTML autonome imprimable. */
+export function downloadReservationVoucher(
+  reservation: VoucherReservation,
+  kind: "demande" | "confirmation",
+  bank?: VoucherBankInfo | null,
+) {
+  if (typeof window === "undefined") return;
+
+  const bd = getBreakdown(reservation);
+  const balance = computeBalance(reservation);
+  const hasDeposit = requiresDeposit(reservation.payment_option);
+  const caution = Number(reservation.deposit);
+  const childrenCount = Number(reservation.children ?? 0);
+  const isConfirmation = kind === "confirmation";
+  const statusLabel = isConfirmation
+    ? "Paiement confirmé"
+    : STATUS_LABELS[reservation.status] ?? reservation.status;
+
+  const accommodationLines = bd.hasSurcharge
+    ? `
+      <div class="row"><span>${bd.standardGuests} adulte${bd.standardGuests > 1 ? "s" : ""} &times; ${reservation.nights} nuit${reservation.nights > 1 ? "s" : ""} &times; ${escapeHtml(formatEUR(bd.standardPricePerPerson))}</span><strong>${escapeHtml(formatEUR(bd.standardAmount))}</strong></div>
+      <div class="row surcharge"><span>+ ${bd.surchargedGuests} adulte${bd.surchargedGuests > 1 ? "s" : ""} &times; ${reservation.nights} nuit${reservation.nights > 1 ? "s" : ""} &times; ${escapeHtml(formatEUR(bd.surchargedPricePerPerson))} (+15 %)</span><strong>${escapeHtml(formatEUR(bd.surchargeAmount))}</strong></div>
+    `
+    : `
+      <div class="row"><span>${reservation.guests} adulte${reservation.guests > 1 ? "s" : ""} &times; ${reservation.nights} nuit${reservation.nights > 1 ? "s" : ""} &times; ${escapeHtml(formatEUR(Number(reservation.price_per_person)))}</span><strong>${escapeHtml(formatEUR(bd.standardAmount))}</strong></div>
+    `;
+
+  const childrenLine =
+    childrenCount > 0
+      ? `<div class="row"><span>Enfants (gratuits) : ${childrenCount}</span><span>${escapeHtml(formatEUR(0))}</span></div>`
+      : "";
+
+  const balanceBlock =
+    balance.laterAmount > 0
+      ? `
+        <div class="box warn">
+          <p class="strong">Solde restant à régler : ${escapeHtml(formatEUR(balance.laterAmount))}</p>
+          ${
+            balance.immediate
+              ? `<p class="surcharge">À régler immédiatement (arrivée dans moins de 48 h).</p>`
+              : balance.dueDate
+                ? `<p>Au plus tard le <strong>${escapeHtml(formatDateFr(balance.dueDate))}</strong> (48 h avant l'arrivée).</p>`
+                : ""
+          }
+          <p class="italic">${escapeHtml(BALANCE_NOTICE)}</p>
+        </div>
+      `
+      : `<div class="box ok"><p class="strong">${isConfirmation ? (balance.settled ? "Réservation soldée ✓" : `Reste à payer : ${escapeHtml(formatEUR(balance.remainingAmount))}`) : "Solde payé intégralement ✓"}</p></div>`;
+
+  const bankBlock = bank
+    ? `
+      <div class="section bank">
+        <h3>Coordonnées bancaires pour le virement</h3>
+        <div class="bank-grid">
+          <div><span class="label">Titulaire</span><div class="strong">${escapeHtml(bank.account_holder)}</div></div>
+          <div><span class="label">Banque</span><div class="strong">${escapeHtml(bank.bank_name)}</div></div>
+          <div><span class="label">IBAN</span><div class="strong break">${escapeHtml(bank.iban)}</div></div>
+          <div><span class="label">BIC</span><div class="strong">${escapeHtml(bank.bic)}</div></div>
+        </div>
+        <p class="accent strong">Indiquez obligatoirement la référence ${escapeHtml(reservation.reference)} dans le motif du virement.</p>
+      </div>
+    `
+    : "";
+
+  const whatsappNote = `Envoyez ce justificatif (capture d'écran ou fichier téléchargé) sur WhatsApp au ${escapeHtml(WHATSAPP_DISPLAY)} en indiquant votre référence <strong>${escapeHtml(reservation.reference)}</strong> (pensez à joindre vous-même le fichier ou la capture dans WhatsApp). Après validation et virement, envoyez également le reçu du virement sur WhatsApp et suivez votre réservation sur la page <strong>Suivre ma réservation</strong> avec votre référence et votre adresse e-mail.`;
+
+  const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Justificatif ${escapeHtml(reservation.reference)} — ${escapeHtml(SITE_NAME)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1f2937; background: #f8fafc; margin: 0; padding: 24px; line-height: 1.5; }
+    .card { max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 28px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 24px; }
+    h2 { margin: 0 0 6px; font-size: 18px; }
+    h3 { margin: 0 0 10px; font-size: 15px; }
+    .muted { color: #64748b; font-size: 13px; }
+    .ref { font-size: 20px; font-weight: 700; color: #0f766e; letter-spacing: 0.06em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; padding: 20px 0; }
+    .panel { background: #f1f5f9; border-radius: 14px; padding: 16px; font-size: 13px; }
+    .row { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0; }
+    .total { border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 8px; font-weight: 700; font-size: 15px; }
+    .box { border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 12px; }
+    .box p { margin: 3px 0; }
+    .box.primary { background: #f0fdfa; border: 1px solid #5eead4; }
+    .box.caution { background: #ffffff; border: 1px solid #e2e8f0; }
+    .box.warn { background: #fffbeb; border: 1px solid #fcd34d; }
+    .box.ok { background: #ecfdf5; border: 1px solid #6ee7b7; color: #047857; text-align: center; }
+    .section { border-radius: 14px; padding: 16px; margin-top: 14px; font-size: 13px; }
+    .bank { background: #f8fafc; border: 1px solid #e2e8f0; }
+    .bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .whatsapp { background: #ecfdf5; border: 1px solid #a7f3d0; }
+    .label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; }
+    .strong { font-weight: 600; }
+    .accent { color: #0f766e; }
+    .surcharge { color: #92400e; font-weight: 600; }
+    .italic { font-style: italic; color: #64748b; }
+    .break { word-break: break-all; }
+    .info p { margin: 5px 0; font-size: 13px; }
+    .footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-top: 1px solid #e2e8f0; margin-top: 20px; padding-top: 16px; font-size: 12px; color: #64748b; }
+    @media print { body { background: #ffffff; padding: 0; } .card { border: none; padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div>
+        <h1>${escapeHtml(SITE_NAME)}</h1>
+        <div class="muted">${isConfirmation ? "CONFIRMATION DE RÉSERVATION" : "DEMANDE DE RÉSERVATION"}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="label">Référence</div>
+        <div class="ref">${escapeHtml(reservation.reference)}</div>
+        <div class="muted">Statut : <strong style="color:#0f766e">${escapeHtml(statusLabel)}</strong></div>
+        ${reservation.created_at ? `<div class="muted">Demande du ${escapeHtml(formatDateFr(reservation.created_at))}</div>` : ""}
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="info">
+        <h2>${escapeHtml(reservation.villas?.name ?? "Villa")}</h2>
+        <p class="muted">${escapeHtml(reservation.villas?.location ?? "Guadeloupe")}</p>
+        <p><span class="muted">Client : </span>${escapeHtml(reservation.guest_name)}</p>
+        ${reservation.guest_email ? `<p><span class="muted">E-mail : </span>${escapeHtml(reservation.guest_email)}</p>` : ""}
+        ${reservation.guest_phone ? `<p><span class="muted">Téléphone : </span>${escapeHtml(reservation.guest_phone)}</p>` : ""}
+        ${reservation.guest_address ? `<p><span class="muted">Adresse : </span>${escapeHtml(reservation.guest_address)}</p>` : ""}
+        <p><span class="muted">Arrivée : </span>${escapeHtml(formatDateFr(reservation.check_in))} à 10h00</p>
+        <p><span class="muted">Départ : </span>${escapeHtml(formatDateFr(reservation.check_out))} avant 15h00</p>
+        <p><span class="muted">Séjour : </span>Adultes : ${reservation.guests}, enfants : ${childrenCount} (gratuits) &middot; ${reservation.nights} nuit${reservation.nights > 1 ? "s" : ""}</p>
+        <p class="muted">${escapeHtml(SCHEDULE_LABEL)}</p>
+      </div>
+
+      <div class="panel">
+        <h3>Détail du séjour</h3>
+        ${accommodationLines}
+        ${childrenLine}
+        <div class="row"><span>Frais de ménage</span><span>${escapeHtml(formatEUR(bd.cleaningFee))}</span></div>
+        <div class="row total"><span>Total du séjour</span><span>${escapeHtml(formatEUR(bd.total))}</span></div>
+
+        <div class="box caution">
+          <p><span class="strong">Caution ${escapeHtml(formatEUR(caution))}</span> — ${hasDeposit ? "incluse dans le montant à régler maintenant." : "à régler sur place à l'arrivée."} ${escapeHtml(CAUTION_NOTICE)}</p>
+        </div>
+
+        <div class="box primary">
+          <p class="strong">À régler maintenant : ${escapeHtml(formatEUR(balance.dueNow))}</p>
+          <p class="muted">${escapeHtml(paymentOptionLabel(reservation.payment_option))}${hasDeposit ? ` (séjour ou acompte + caution ${escapeHtml(formatEUR(caution))})` : ""}</p>
+        </div>
+
+        ${balanceBlock}
+      </div>
+    </div>
+
+    ${bankBlock}
+
+    <div class="section whatsapp">
+      <h3>Envoi de votre justificatif sur WhatsApp</h3>
+      <p style="margin:0">${whatsappNote}</p>
+    </div>
+
+    <div class="footer">
+      <div>${escapeHtml(SITE_NAME)} &middot; Guadeloupe &middot; Réservation</div>
+      <div style="text-align:right"><strong style="color:#1f2937">${escapeHtml(SITE_NAME)}</strong><br/>Signature du gestionnaire</div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const safeRef = reservation.reference.replace(/[^A-Za-z0-9_-]/g, "");
+  link.href = url;
+  link.download = `justificatif-${safeRef || "reservation"}.html`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

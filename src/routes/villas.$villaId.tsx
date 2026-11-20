@@ -7,10 +7,18 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { Reveal } from "@/components/site/Reveal";
 import { AvailabilityCalendar } from "@/components/site/AvailabilityCalendar";
 import { createReservation } from "@/lib/reservations.functions";
-import { ReservationVoucher } from "@/components/site/ReservationVoucher";
 import {
+  ReservationVoucher,
+  downloadReservationVoucher,
+  type VoucherReservation,
+} from "@/components/site/ReservationVoucher";
+import {
+  BALANCE_NOTICE,
   PAYMENT_OPTIONS,
   SCHEDULE_LABEL,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_LINK,
+  computeBalance,
   computeBreakdown,
   computeCommitment,
   computeDueNow,
@@ -126,9 +134,20 @@ function VillaDetailPage() {
   const [childrenInput, setChildrenInput] = useState<string | null>(null);
   const [paymentOption, setPaymentOption] = useState<PaymentOption>("full_with_deposit");
   const [reference, setReference] = useState<string | null>(null);
-  const [voucher, setVoucher] = useState<
-    React.ComponentProps<typeof ReservationVoucher>["reservation"] | null
-  >(null);
+  const [voucher, setVoucher] = useState<VoucherReservation | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
+
+  async function handleCopyReference() {
+    if (!reference) return;
+    try {
+      await navigator.clipboard.writeText(reference);
+      setCopiedRef(true);
+      toast.success("Référence copiée !");
+      setTimeout(() => setCopiedRef(false), 2500);
+    } catch {
+      toast.error("Impossible de copier automatiquement. Copiez la référence manuellement.");
+    }
+  }
 
   const send = useServerFn(createReservation);
   const mutation = useMutation({
@@ -403,37 +422,217 @@ function VillaDetailPage() {
           <aside className="h-fit lg:sticky lg:top-24 w-full max-w-full min-w-0">
             <div className="rounded-3xl border border-border bg-card p-4 sm:p-6 shadow-soft w-full max-w-full overflow-hidden min-w-0">
               {reference ? (
-                <div className="space-y-4 text-sm">
-                  <div className="text-center">
-                    <i className="fa-solid fa-circle-check text-3xl text-palm" aria-hidden="true" />
-                    <h2 className="mt-3 font-display text-2xl">Demande enregistrée</h2>
-                    <p className="mt-2 text-muted-foreground">Votre référence de dossier :</p>
-                    <p className="mt-1 font-display text-2xl tracking-wider text-primary">
-                      {reference}
-                    </p>
-                  </div>
-                  {voucher && <ReservationVoucher reservation={voucher} kind="demande" />}
-                  {bank && (
-                    <div className="rounded-2xl bg-secondary/50 p-4">
-                      <p className="font-semibold">Coordonnées pour le virement</p>
-                      <p className="mt-2 text-muted-foreground">
-                        Bénéficiaire : {bank.account_holder}
-                      </p>
-                      <p className="text-muted-foreground">Banque : {bank.bank_name}</p>
-                      <p className="text-muted-foreground">IBAN : {bank.iban}</p>
-                      <p className="text-muted-foreground">BIC : {bank.bic}</p>
-                      <p className="mt-2 text-muted-foreground">
-                        Indiquez la référence {reference} en motif du virement.
-                      </p>
+                (() => {
+                  const activeVoucher: VoucherReservation = voucher ?? {
+                    reference,
+                    guest_name: form.name.trim(),
+                    guest_email: form.email.trim(),
+                    guest_phone: form.phone.trim(),
+                    guest_address: form.address.trim() || null,
+                    guests: form.guests,
+                    children: form.children,
+                    check_in: range.checkIn ?? "",
+                    check_out: range.checkOut ?? "",
+                    nights,
+                    price_per_person: Number(villa.price_per_person),
+                    cleaning_fee: Number(villa.cleaning_fee ?? 0),
+                    deposit: Number(villa.deposit),
+                    total_amount: total,
+                    amount_due_now: dueNow,
+                    amount_paid: 0,
+                    payment_option: paymentOption,
+                    status: "pending",
+                    standard_amount: breakdown.standardAmount,
+                    surcharge_amount: breakdown.surchargeAmount,
+                    pricing_threshold_used: villa.pricing_threshold ?? null,
+                    villas: {
+                      name: villa.name,
+                      location: villa.location,
+                      capacity: villa.capacity,
+                      pricing_threshold: villa.pricing_threshold ?? null,
+                    },
+                  };
+                  const successBalance = computeBalance(activeVoucher);
+                  const childrenCount = Number(activeVoucher.children ?? 0);
+                  const whatsappMessage = `Bonjour, voici le justificatif de ma demande de réservation ${reference}.`;
+                  const whatsappHref = `${WHATSAPP_LINK}?text=${encodeURIComponent(whatsappMessage)}`;
+
+                  return (
+                    <div className="space-y-4 text-sm min-w-0">
+                      {/* 1. Titre, référence et bouton Copier */}
+                      <div className="text-center space-y-2">
+                        <i
+                          className="fa-solid fa-circle-check text-3xl text-palm"
+                          aria-hidden="true"
+                        />
+                        <h2 className="font-display text-2xl">Votre demande est enregistrée</h2>
+                        <p className="text-muted-foreground">Votre référence de dossier :</p>
+                        <p className="font-display text-2xl tracking-wider text-primary break-all">
+                          {reference}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={handleCopyReference}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-secondary cursor-pointer"
+                          >
+                            <i
+                              className={copiedRef ? "fa-solid fa-check text-palm" : "fa-regular fa-copy text-primary"}
+                              aria-hidden="true"
+                            />
+                            {copiedRef ? "Référence copiée ✓" : "Copier la référence"}
+                          </button>
+                          {/* 2. Bouton Télécharger mon justificatif */}
+                          <button
+                            type="button"
+                            onClick={() => downloadReservationVoucher(activeVoucher, "demande", bank)}
+                            className="gradient-lagoon inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-primary-foreground shadow-soft transition-opacity hover:brightness-110 cursor-pointer"
+                          >
+                            <i className="fa-solid fa-download" aria-hidden="true" />
+                            Télécharger mon justificatif
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 3. Bloc Étape suivante : envoyez votre justificatif sur WhatsApp */}
+                      <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2.5">
+                        <p className="font-semibold text-foreground">
+                          <i
+                            className="fa-brands fa-whatsapp mr-2 text-emerald-600"
+                            aria-hidden="true"
+                          />
+                          Étape suivante : envoyez votre justificatif sur WhatsApp
+                        </p>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          Téléchargez votre justificatif puis envoyez-le (capture d&apos;écran ou
+                          fichier) au{" "}
+                          <strong className="text-foreground">{WHATSAPP_DISPLAY}</strong> en
+                          indiquant votre référence.
+                        </p>
+                        <a
+                          href={whatsappHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-center text-xs font-semibold text-white shadow-soft transition-all hover:brightness-105"
+                        >
+                          <i className="fa-brands fa-whatsapp text-base" aria-hidden="true" />
+                          Envoyer mon justificatif sur WhatsApp
+                        </a>
+                        <p className="text-[11px] text-muted-foreground">
+                          <i className="fa-solid fa-paperclip mr-1" aria-hidden="true" />
+                          Important : pensez à joindre vous-même le fichier téléchargé ou la
+                          capture d&apos;écran directement dans la conversation WhatsApp.
+                        </p>
+                      </div>
+
+                      {/* 4. Liste des étapes suivantes */}
+                      <div className="rounded-2xl border border-border bg-secondary/30 p-4 space-y-2">
+                        <p className="font-semibold">Comment se déroule la suite ?</p>
+                        <ol className="list-decimal space-y-1.5 pl-4 text-xs text-muted-foreground">
+                          <li>Votre demande est examinée et validée par notre équipe.</li>
+                          <li>
+                            Vous faites le virement vers les coordonnées indiquées, avec la
+                            référence <strong className="text-foreground">{reference}</strong> dans
+                            le motif.
+                          </li>
+                          <li>
+                            Vous envoyez le reçu du virement sur WhatsApp au{" "}
+                            <strong className="text-foreground">{WHATSAPP_DISPLAY}</strong>.
+                          </li>
+                          <li>
+                            Vous suivez votre réservation sur la page{" "}
+                            <Link
+                              to="/ma-reservation"
+                              className="font-semibold text-primary underline underline-offset-2"
+                            >
+                              Suivre ma réservation
+                            </Link>{" "}
+                            avec votre référence et votre e-mail.
+                          </li>
+                        </ol>
+                      </div>
+
+                      {/* 5. Rappel montants, solde, voyageurs et coordonnées bancaires */}
+                      <div className="rounded-2xl bg-secondary/50 p-4 space-y-2 text-xs">
+                        <p className="font-semibold text-sm text-foreground">
+                          Rappel de votre demande
+                        </p>
+                        <div className="flex justify-between gap-2 flex-wrap">
+                          <span className="text-muted-foreground">Voyageurs</span>
+                          <span className="font-semibold text-right">
+                            Adultes : {activeVoucher.guests}, enfants : {childrenCount} (gratuits)
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2 flex-wrap">
+                          <span className="text-muted-foreground">Montant à régler maintenant</span>
+                          <span className="font-semibold text-primary">
+                            {formatEUR(successBalance.dueNow)}
+                          </span>
+                        </div>
+                        {successBalance.laterAmount > 0 ? (
+                          <div className="rounded-xl border border-amber-400/40 bg-amber-50/60 dark:bg-amber-900/10 p-2.5 space-y-1">
+                            <div className="flex justify-between gap-2 flex-wrap font-semibold text-foreground">
+                              <span>Solde restant</span>
+                              <span>{formatEUR(successBalance.laterAmount)}</span>
+                            </div>
+                            {successBalance.immediate ? (
+                              <p className="text-amber-800 font-medium">
+                                À régler immédiatement (arrivée dans moins de 48 h).
+                              </p>
+                            ) : successBalance.dueDate ? (
+                              <p className="text-muted-foreground">
+                                Date limite :{" "}
+                                <strong className="text-foreground">
+                                  {formatDateFr(successBalance.dueDate)}
+                                </strong>{" "}
+                                (48 h avant l&apos;arrivée).
+                              </p>
+                            ) : null}
+                            <p className="text-muted-foreground italic">{BALANCE_NOTICE}</p>
+                          </div>
+                        ) : (
+                          <div className="flex justify-between gap-2 flex-wrap text-palm font-medium">
+                            <span>Solde ultérieur</span>
+                            <span>0 € (séjour réglé en totalité)</span>
+                          </div>
+                        )}
+                        {bank && (
+                          <div className="border-t border-border pt-2.5 mt-2 space-y-1">
+                            <p className="font-semibold text-foreground">
+                              Coordonnées bancaires pour le virement
+                            </p>
+                            <p className="text-muted-foreground">
+                              Titulaire :{" "}
+                              <strong className="text-foreground">{bank.account_holder}</strong>
+                            </p>
+                            <p className="text-muted-foreground">
+                              Banque : <strong className="text-foreground">{bank.bank_name}</strong>
+                            </p>
+                            <p className="text-muted-foreground break-all">
+                              IBAN : <strong className="text-foreground">{bank.iban}</strong>
+                            </p>
+                            <p className="text-muted-foreground">
+                              BIC : <strong className="text-foreground">{bank.bic}</strong>
+                            </p>
+                            <p className="pt-1 font-medium text-primary">
+                              Motif du virement obligatoire : <strong>{reference}</strong>
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Justificatif provisoire complet */}
+                      <ReservationVoucher reservation={activeVoucher} kind="demande" />
+
+                      <Link
+                        to="/ma-reservation"
+                        className="gradient-lagoon block rounded-full px-6 py-3 text-center text-sm font-semibold text-primary-foreground shadow-soft"
+                      >
+                        Suivre ma réservation
+                      </Link>
                     </div>
-                  )}
-                  <Link
-                    to="/ma-reservation"
-                    className="gradient-lagoon block rounded-full px-6 py-3 text-center text-sm font-semibold text-primary-foreground shadow-soft"
-                  >
-                    Suivre ma réservation
-                  </Link>
-                </div>
+                  );
+                })()
               ) : (
                 <form
                   className="space-y-4"
