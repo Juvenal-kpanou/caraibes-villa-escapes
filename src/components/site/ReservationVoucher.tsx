@@ -259,7 +259,7 @@ export function ReservationVoucher({
               {immediate ? (
                 <p className="text-amber-800 font-medium">
                   <i className="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true" />
-                  À régler immédiatement (arrivée dans moins de 48 h).
+                  À régler immédiatement (arrivée proche).
                 </p>
               ) : dueDate ? (
                 <p className="text-muted-foreground">
@@ -274,7 +274,7 @@ export function ReservationVoucher({
                 ? settled
                   ? "Réservation soldée ✓"
                   : `Reste à payer : ${formatEUR(remainingAmount)}`
-                : "Solde payé intégralement ✓"}
+                : `Paiement total à effectuer maintenant : ${formatEUR(dueNow)} — aucun solde ultérieur.`}
             </div>
           )}
 
@@ -440,7 +440,7 @@ export function downloadReservationVoucher(
           <p class="strong">Solde restant à régler : ${escapeHtml(formatEUR(balance.laterAmount))}</p>
           ${
             balance.immediate
-              ? `<p class="surcharge">À régler immédiatement (arrivée dans moins de 48 h).</p>`
+              ? `<p class="surcharge">À régler immédiatement (arrivée proche).</p>`
               : balance.dueDate
                 ? `<p>Au plus tard le <strong>${escapeHtml(formatDateFr(balance.dueDate))}</strong> (48 h avant l'arrivée).</p>`
                 : ""
@@ -448,7 +448,7 @@ export function downloadReservationVoucher(
           <p class="italic">${escapeHtml(BALANCE_NOTICE)}</p>
         </div>
       `
-      : `<div class="box ok"><p class="strong">${isConfirmation ? (balance.settled ? "Réservation soldée ✓" : `Reste à payer : ${escapeHtml(formatEUR(balance.remainingAmount))}`) : "Solde payé intégralement ✓"}</p></div>`;
+      : `<div class="box ok"><p class="strong">${isConfirmation ? (balance.settled ? "Réservation soldée ✓" : `Reste à payer : ${escapeHtml(formatEUR(balance.remainingAmount))}`) : `Paiement total à effectuer maintenant : ${escapeHtml(formatEUR(balance.dueNow))} — aucun solde ultérieur.`}</p></div>`;
 
   const bankBlock = bank
     ? `
@@ -476,6 +476,23 @@ export function downloadReservationVoucher(
   <style>
     * { box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1f2937; background: #f8fafc; margin: 0; padding: 24px; line-height: 1.5; }
+    .action-bar { max-width: 760px; margin: 0 auto 16px auto; display: flex; justify-content: flex-end; }
+    .btn-print {
+      background: #0f766e;
+      color: #ffffff;
+      border: none;
+      border-radius: 9999px;
+      padding: 10px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
+      font-family: inherit;
+    }
+    .btn-print:hover { background: #115e59; }
     .card { max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 28px; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; flex-wrap: wrap; }
     h1 { margin: 0; font-size: 24px; }
@@ -504,11 +521,83 @@ export function downloadReservationVoucher(
     .italic { font-style: italic; color: #64748b; }
     .break { word-break: break-all; }
     .info p { margin: 5px 0; font-size: 13px; }
-    .footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-top: 1px solid #e2e8f0; margin-top: 20px; padding-top: 16px; font-size: 12px; color: #64748b; }
-    @media print { body { background: #ffffff; padding: 0; } .card { border: none; padding: 0; } }
+    .footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; border-top: 1px solid #e2e8f0; margin-top: 24px; padding-top: 20px; }
+    .stamp-container { position: relative; flex-shrink: 0; }
+    .stamp-circle {
+      width: 104px;
+      height: 104px;
+      border: 3.5px solid #0f766e;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(-8deg);
+      color: #0f766e;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .stamp-inner-circle {
+      width: 86px;
+      height: 86px;
+      border: 1px dashed rgba(15, 118, 110, 0.65);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      padding: 4px;
+    }
+    .stamp-brand {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.1;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .stamp-loc {
+      font-size: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+    .stamp-tag {
+      font-size: 7.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      margin-top: 2px;
+      opacity: 0.9;
+    }
+    .signature-container { text-align: right; min-width: 0; }
+    .signature-text {
+      font-family: "Caveat", "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive;
+      font-size: 34px;
+      line-height: 1;
+      color: #1f2937;
+      margin: 0;
+      font-style: italic;
+    }
+    .signature-label {
+      margin-top: 4px;
+      font-size: 11px;
+      color: #64748b;
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .card { border: none; padding: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
+  <div class="no-print action-bar">
+    <button type="button" class="btn-print" onclick="window.print()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+      Imprimer / Enregistrer en PDF
+    </button>
+  </div>
   <div class="card">
     <div class="header">
       <div>
@@ -565,8 +654,19 @@ export function downloadReservationVoucher(
     </div>
 
     <div class="footer">
-      <div>${escapeHtml(SITE_NAME)} &middot; Guadeloupe &middot; Réservation</div>
-      <div style="text-align:right"><strong style="color:#1f2937">${escapeHtml(SITE_NAME)}</strong><br/>Signature du gestionnaire</div>
+      <div class="stamp-container">
+        <div class="stamp-circle">
+          <div class="stamp-inner-circle">
+            <span class="stamp-brand">${escapeHtml(SITE_NAME)}</span>
+            <span class="stamp-loc">GUADELOUPE</span>
+            <span class="stamp-tag">RÉSERVATION</span>
+          </div>
+        </div>
+      </div>
+      <div class="signature-container">
+        <p class="signature-text">${escapeHtml(SITE_NAME)}</p>
+        <p class="signature-label">Signature du gestionnaire</p>
+      </div>
     </div>
   </div>
 </body>
