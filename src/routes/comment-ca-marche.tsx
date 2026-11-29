@@ -68,7 +68,7 @@ const FAQ = [
   },
   {
     q: "Comment suivre mon dossier ?",
-    a: "Depuis la page Ma réservation, saisissez votre référence ANT-XXXXXX pour consulter le statut, le montant et les coordonnées bancaires.",
+    a: "Depuis la page Ma réservation, saisissez votre référence ANT-XXXXXXXXXX pour consulter le statut, le montant et les coordonnées bancaires.",
   },
   {
     q: "Une caution est-elle demandée ?",

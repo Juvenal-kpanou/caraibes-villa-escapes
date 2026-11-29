@@ -577,7 +577,7 @@ function VillaDetailPage() {
                             </div>
                             {successBalance.immediate ? (
                               <p className="text-amber-800 font-medium">
-                                À régler immédiatement (arrivée dans moins de 48 h).
+                                À régler immédiatement (arrivée proche).
                               </p>
                             ) : successBalance.dueDate ? (
                               <p className="text-muted-foreground">

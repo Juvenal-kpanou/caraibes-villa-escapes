@@ -5,11 +5,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Reveal } from "@/components/site/Reveal";
 import { getReservationByReference, requestRefund } from "@/lib/reservations.functions";
-import { ReservationVoucher } from "@/components/site/ReservationVoucher";
+import {
+  ReservationVoucher,
+  downloadReservationVoucher,
+} from "@/components/site/ReservationVoucher";
 import type { VoucherReservation } from "@/components/site/ReservationVoucher";
 import {
   BALANCE_NOTICE,
   CAUTION_NOTICE,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_LINK,
   computeBalance,
   computeBreakdown,
   paymentOptionLabel,
@@ -24,7 +29,7 @@ export const Route = createFileRoute("/ma-reservation")({
       {
         name: "description",
         content:
-          "Saisissez votre référence ANT-XXXXXX pour consulter le statut de votre séjour, le montant à régler et nos coordonnées bancaires.",
+          "Saisissez votre référence ANT-XXXXXXXXXX pour consulter le statut de votre séjour, le montant à régler et nos coordonnées bancaires.",
       },
       { property: "og:title", content: "Suivre ma réservation — Antilla Stay" },
       {
@@ -48,6 +53,49 @@ const STATUS_STYLES: Record<string, string> = {
   refunded: "bg-palm/15 text-palm font-semibold",
   refund_rejected: "bg-destructive/10 text-destructive font-semibold",
 };
+
+function getStatusClientMessage(
+  status: string,
+  balance: ReturnType<typeof computeBalance>,
+): string {
+  if (status === "pending") {
+    return "Demande reçue, en attente de validation.";
+  }
+  if (status === "accepted") {
+    return "Demande validée : il reste à effectuer votre paiement.";
+  }
+  if (status === "confirmed") {
+    if (balance.laterAmount > 0) {
+      if (balance.immediate) {
+        return "Acompte reçu : solde à régler immédiatement (arrivée proche)";
+      }
+      if (balance.dueDate) {
+        return `Acompte reçu : solde à régler avant le ${formatDateFr(balance.dueDate)}`;
+      }
+      return "Acompte reçu : solde à régler plus tard.";
+    }
+    return "Réservation soldée.";
+  }
+  if (status === "unfulfilled") {
+    return "Demande non aboutie.";
+  }
+  if (status === "cancelled") {
+    return "Réservation annulée.";
+  }
+  if (status === "refund_pending") {
+    return "Demande de remboursement en cours.";
+  }
+  if (status === "refunded") {
+    return "Remboursement effectué.";
+  }
+  if (status === "refund_rejected") {
+    return "Demande de remboursement rejetée.";
+  }
+  if (status === "expired") {
+    return "Demande expirée.";
+  }
+  return STATUS_LABELS[status] ?? status;
+}
 
 /** Détail du montant dans la page de suivi : lit les valeurs enregistrées, repli par recalcul. */
 function TrackingBreakdown({ reservation }: {
@@ -160,7 +208,7 @@ function TrackingBreakdown({ reservation }: {
           {balance.immediate ? (
             <p className="text-amber-800 font-medium">
               <i className="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true" />
-              À régler immédiatement (arrivée dans moins de 48 h).
+              À régler immédiatement (arrivée proche).
             </p>
           ) : balance.dueDate ? (
             <p className="text-muted-foreground">
@@ -206,31 +254,31 @@ function MyReservationPage() {
   const result = mutation.data;
   const reservation = result?.reservation as
     | {
-        reference: string;
-        guest_name: string;
-        guest_email?: string;
-        guest_phone?: string;
-        guest_address?: string | null;
-        guests: number;
-        children?: number | null;
-        check_in: string;
-        check_out: string;
-        nights: number;
-        price_per_night: number;
-        price_per_person: number;
-        cleaning_fee: number;
-        deposit: number;
-        total_amount: number;
-        amount_due_now: number;
-        amount_paid: number;
-        payment_option: string;
-        standard_amount?: number | null;
-        surcharge_amount?: number | null;
-        pricing_threshold_used?: number | null;
-        status: string;
-        created_at: string;
-        villas: { name: string; location: string; capacity?: number | null; pricing_threshold?: number | null; images: string[] } | null;
-      }
+      reference: string;
+      guest_name: string;
+      guest_email?: string;
+      guest_phone?: string;
+      guest_address?: string | null;
+      guests: number;
+      children?: number | null;
+      check_in: string;
+      check_out: string;
+      nights: number;
+      price_per_night: number;
+      price_per_person: number;
+      cleaning_fee: number;
+      deposit: number;
+      total_amount: number;
+      amount_due_now: number;
+      amount_paid: number;
+      payment_option: string;
+      standard_amount?: number | null;
+      surcharge_amount?: number | null;
+      pricing_threshold_used?: number | null;
+      status: string;
+      created_at: string;
+      villas: { name: string; location: string; capacity?: number | null; pricing_threshold?: number | null; images: string[] } | null;
+    }
     | null
     | undefined;
 
@@ -244,7 +292,7 @@ function MyReservationPage() {
             </p>
             <h1 className="mt-2 font-display text-4xl md:text-5xl">Suivre ma réservation</h1>
             <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-              Saisissez la référence reçue lors de votre demande (format ANT-XXXXXX) et l'adresse
+              Saisissez la référence reçue lors de votre demande (format ANT-XXXXXXXXXX) et l'adresse
               e-mail renseignée lors de votre réservation pour retrouver votre dossier.
             </p>
           </Reveal>
@@ -261,35 +309,42 @@ function MyReservationPage() {
               if (ref.length >= 4 && mail.includes("@"))
                 mutation.mutate({ reference: ref, email: mail });
             }}
-            className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-5 shadow-soft"
+            className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-soft"
           >
-            <div className="flex flex-col gap-3 sm:flex-row">
-                            <label className="flex items-center justify-between gap-3 rounded-full border border-border px-4 py-2 text-sm">
-                <span className="text-muted-foreground">Référence de réservation :</span>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block w-full space-y-1.5 text-sm">
+                <span className="block font-medium text-foreground">
+                  Référence de réservation
+                </span>
                 <input
+                  type="text"
                   value={reference}
                   onChange={(e) => setReference(e.target.value.toUpperCase())}
-                  placeholder="ANT-XXXXXX"
-                  className="w-full rounded-full border border-border bg-background px-5 py-3 tracking-[0.12em] outline-none transition focus:border-primary"
+                  placeholder="ANT-XXXXXXXXXX"
+                  required
+                  className="w-full rounded-2xl border border-border bg-background px-4 py-3 tracking-[0.08em] outline-none transition focus:border-primary"
                 />
               </label>
-                              <label className="flex items-center justify-between gap-3 rounded-full border border-border px-4 py-2 text-sm">
-                  <span className="text-muted-foreground">E-mail du dossier :</span>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="votre@email.com"
-                    className="w-full rounded-full border border-border bg-background px-5 py-3 outline-none transition focus:border-primary"
-                  />
-                </label>
+              <label className="block w-full space-y-1.5 text-sm">
+                <span className="block font-medium text-foreground">
+                  E-mail du dossier
+                </span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="votre@email.com"
+                  required
+                  className="w-full rounded-2xl border border-border bg-background px-4 py-3 outline-none transition focus:border-primary"
+                />
+              </label>
             </div>
             <button
               type="submit"
               disabled={
                 mutation.isPending || reference.trim().length < 4 || !email.trim().includes("@")
               }
-              className="rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 disabled:opacity-60"
+              className="w-full sm:w-auto self-start rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 disabled:opacity-60 cursor-pointer"
             >
               {mutation.isPending ? (
                 <>
@@ -321,246 +376,340 @@ function MyReservationPage() {
           </div>
         )}
 
-        {reservation && (
-          <div className="mt-8 space-y-6 animate-pop">
-            <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:p-6">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                    Référence
-                  </p>
-                  <p className="font-display text-2xl">{reservation.reference}</p>
-                </div>
-                <span
-                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
-                    STATUS_STYLES[reservation.status] ?? "bg-secondary text-secondary-foreground"
+        {reservation && (() => {
+          const balance = computeBalance(reservation);
+          const statusMessage = getStatusClientMessage(reservation.status, balance);
+          const showBankDetails =
+            Boolean(result?.bank) &&
+            !["unfulfilled", "expired", "cancelled", "refund_pending", "refunded", "refund_rejected"].includes(
+              reservation.status,
+            );
+          const whatsappMessage = `Bonjour, je vous envoie le justificatif / le reçu de paiement de ma réservation ${reservation.reference}.`;
+          const whatsappHref = `${WHATSAPP_LINK}?text=${encodeURIComponent(whatsappMessage)}`;
+
+          return (
+            <div className="mt-8 space-y-6 animate-pop">
+              {/* Bloc statut */}
+              <div
+                className={`rounded-3xl border p-5 sm:p-6 shadow-soft ${reservation.status === "confirmed"
+                  ? "border-palm/30 bg-palm/10 text-foreground"
+                  : reservation.status === "pending"
+                    ? "border-amber-300 bg-amber-500/10 text-foreground"
+                    : reservation.status === "accepted"
+                      ? "border-primary/30 bg-primary/10 text-foreground"
+                      : ["unfulfilled", "cancelled", "refund_rejected"].includes(reservation.status)
+                        ? "border-destructive/30 bg-destructive/10 text-foreground"
+                        : "border-border bg-card text-foreground"
                   }`}
-                >
-                  {STATUS_LABELS[reservation.status] ?? reservation.status}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-5 p-4 sm:p-6 md:grid md:grid-cols-2 md:gap-6">
-                <div className="min-w-0">
-                  <h2 className="font-display text-xl break-words">{reservation.villas?.name ?? "Villa"}</h2>
-                  {reservation.villas?.location && (
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      <i
-                        className="fa-solid fa-location-dot mr-1.5 text-primary"
-                        aria-hidden="true"
-                      />
-                      {reservation.villas.location}
-                    </p>
-                  )}
-                  <dl className="mt-4 space-y-2 text-sm">
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Arrivée</dt>
-                      <dd className="font-semibold">{formatDateFr(reservation.check_in)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Départ</dt>
-                      <dd className="font-semibold">{formatDateFr(reservation.check_out)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Voyageurs</dt>
-                      <dd className="font-semibold text-right">
-                        Adultes : {reservation.guests}, enfants : {Number(reservation.children ?? 0)} (gratuits)
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-muted-foreground">Titulaire</dt>
-                      <dd className="font-semibold break-words text-right min-w-0 max-w-[60%]">{reservation.guest_name}</dd>
-                    </div>
-                    {Boolean(reservation.guest_address) && (
-                      <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground shrink-0">Adresse</dt>
-                        <dd className="font-semibold text-right break-words min-w-0">
-                          {reservation.guest_address}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-semibold ${STATUS_STYLES[reservation.status] ?? "bg-secondary text-secondary-foreground"
+                        }`}
+                    >
+                      {STATUS_LABELS[reservation.status] ?? reservation.status}
+                    </span>
+                    <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-medium">
+                      {reservation.reference}
+                    </span>
+                  </div>
                 </div>
-
-                <TrackingBreakdown reservation={reservation} />
-              </div>
-            </div>
-
-            {result?.bank && reservation.status !== "cancelled" && (
-              <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-                <h3 className="font-display text-xl">
+                <div className="mt-3 flex items-start gap-3">
                   <i
-                    className="fa-solid fa-building-columns mr-2 text-primary"
+                    className={`mt-0.5 text-lg ${reservation.status === "confirmed"
+                      ? "fa-solid fa-circle-check text-palm"
+                      : reservation.status === "pending"
+                        ? "fa-solid fa-clock text-amber-600"
+                        : reservation.status === "accepted"
+                          ? "fa-solid fa-envelope-open-text text-primary"
+                          : ["unfulfilled", "cancelled", "refund_rejected"].includes(reservation.status)
+                            ? "fa-solid fa-circle-xmark text-destructive"
+                            : "fa-solid fa-circle-info text-primary"
+                      }`}
                     aria-hidden="true"
                   />
-                  Régler par virement
-                </h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Indiquez la référence <strong>{reservation.reference}</strong> dans le libellé du
-                  virement.
-                </p>
-                <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {[
-                    ["Titulaire", result.bank.account_holder],
-                    ["Banque", result.bank.bank_name],
-                    ["IBAN", result.bank.iban],
-                    ["BIC", result.bank.bic],
-                  ].map(([label, value]) => (
-                    <div key={label} className="rounded-2xl bg-secondary/50 p-4">
-                      <dt className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                        {label}
-                      </dt>
-                      <dd className="mt-1 font-semibold">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="mt-5 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-primary hover:text-primary-foreground"
-                >
-                  <i className="fa-solid fa-print mr-2" aria-hidden="true" />
-                  Imprimer le justificatif
-                </button>
-              </div>
-            )}
-
-            <ReservationVoucher
-              reservation={reservation as unknown as VoucherReservation}
-              kind={reservation.status === "confirmed" ? "confirmation" : "demande"}
-            />
-
-            {["pending", "confirmed"].includes(reservation.status) && (
-              <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-                <h3 className="font-display text-xl">
-                  <i className="fa-solid fa-rotate-left mr-2 text-primary" aria-hidden="true" />
-                  Annuler ma réservation
-                </h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  L'annulation est gratuite. Indiquez vos coordonnées bancaires pour recevoir le
-                  remboursement.
-                </p>
-                {!showCancel ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowCancel(true)}
-                    className="mt-4 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground"
-                  >
-                    Annuler ma réservation
-                  </button>
-                ) : (
-                  <form
-                    className="mt-4 space-y-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      refundMutation.mutate({
-                        reference: reservation.reference,
-                        email: email.trim(),
-                        holder: bankForm.holder,
-                        iban: bankForm.iban,
-                        bic: bankForm.bic,
-                      });
-                    }}
-                  >
-                    <input
-                      required
-                      placeholder="Titulaire du compte"
-                      value={bankForm.holder}
-                      onChange={(e) => setBankForm({ ...bankForm, holder: e.target.value })}
-                      className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                    />
-                    <input
-                      required
-                      placeholder="IBAN"
-                      value={bankForm.iban}
-                      onChange={(e) => setBankForm({ ...bankForm, iban: e.target.value })}
-                      className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                    />
-                    <input
-                      required
-                      placeholder="BIC"
-                      value={bankForm.bic}
-                      onChange={(e) => setBankForm({ ...bankForm, bic: e.target.value })}
-                      className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                    />
-                    <button
-                      type="submit"
-                      disabled={refundMutation.isPending}
-                      className="gradient-lagoon w-full rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50"
-                    >
-                      {refundMutation.isPending ? "Envoi en cours..." : "Confirmer l'annulation"}
-                    </button>
-                    {refundMutation.isError && (
-                      <p className="text-sm text-destructive">
-                        {(refundMutation.error as Error).message}
+                  <div className="space-y-1">
+                    <p className="font-semibold text-base sm:text-lg">{statusMessage}</p>
+                    {reservation.status === "pending" && (
+                      <p className="text-sm text-muted-foreground">
+                        Votre demande de réservation a bien été prise en compte. Pour valider définitivement
+                        votre séjour, merci d&apos;effectuer le virement bancaire ci-dessous en indiquant la référence{" "}
+                        <strong>{reservation.reference}</strong>.
                       </p>
                     )}
-                  </form>
-                )}
+                    {reservation.status === "accepted" && (
+                      <p className="text-sm text-muted-foreground">
+                        Votre demande a été validée par notre équipe. Merci d&apos;effectuer votre virement avec la référence{" "}
+                        <strong>{reservation.reference}</strong> pour confirmer votre séjour.
+                      </p>
+                    )}
+                    {reservation.status === "unfulfilled" && (
+                      <p className="text-sm text-muted-foreground">
+                        Votre demande de réservation n&apos;a pas pu être finalisée. Si vous souhaitez effectuer un nouveau
+                        séjour, n&apos;hésitez pas à faire une nouvelle demande.
+                      </p>
+                    )}
+                    {reservation.status === "expired" && (
+                      <p className="text-sm text-muted-foreground">
+                        Cette demande a expiré. Si vous souhaitez toujours séjourner chez nous, vous pouvez effectuer une nouvelle demande de réservation.
+                      </p>
+                    )}
+                    {reservation.status === "refund_pending" && (
+                      <p className="text-sm text-muted-foreground">
+                        Votre demande de remboursement est en cours de traitement. Le remboursement interviendra sous 24 h.
+                      </p>
+                    )}
+                    {reservation.status === "refunded" && (
+                      <p className="text-sm text-muted-foreground">
+                        Le remboursement a été effectué sur votre compte bancaire.
+                      </p>
+                    )}
+                    {reservation.status === "refund_rejected" && (
+                      <p className="text-sm text-muted-foreground">
+                        Votre demande de remboursement a été rejetée. Contactez-nous pour en savoir plus.
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
-            )}
 
-            {reservation.status === "pending" && (
-              <div className="rounded-3xl border border-amber-300 bg-amber-500/10 p-6 text-sm text-amber-900">
-                <p className="font-semibold text-base">
-                  <i className="fa-solid fa-clock mr-2 text-amber-600" aria-hidden="true" />
-                  Demande enregistrée — En attente de vérification du virement
-                </p>
-                <p className="mt-2 text-amber-800">
-                  Votre demande de réservation a bien été prise en compte. Pour valider définitivement
-                  votre séjour, merci d'effectuer le virement bancaire ci-dessus en indiquant la référence <strong>{reservation.reference}</strong>.
-                  Dès réception et vérification de votre virement par l'administrateur, votre réservation sera
-                  confirmée.
-                </p>
-              </div>
-            )}
+              {/* Dossier de réservation */}
+              <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:p-6">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                      Référence
+                    </p>
+                    <p className="font-display text-2xl">{reservation.reference}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-4 py-1.5 text-sm font-semibold ${STATUS_STYLES[reservation.status] ?? "bg-secondary text-secondary-foreground"
+                      }`}
+                  >
+                    {STATUS_LABELS[reservation.status] ?? reservation.status}
+                  </span>
+                </div>
 
-            {reservation.status === "unfulfilled" && (
-              <div className="rounded-3xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
-                <p className="font-semibold text-base">
-                  <i className="fa-solid fa-circle-xmark mr-2" aria-hidden="true" />
-                  Demande non aboutie
-                </p>
-                <p className="mt-2">
-                  Votre demande de réservation n'a pas pu être finalisée. Si vous souhaitez effectuer un nouveau
-                  séjour, n'hésitez pas à faire une nouvelle demande.
-                </p>
-              </div>
-            )}
+                <div className="flex flex-col gap-5 p-4 sm:p-6 md:grid md:grid-cols-2 md:gap-6">
+                  <div className="min-w-0">
+                    <h2 className="font-display text-xl break-words">{reservation.villas?.name ?? "Villa"}</h2>
+                    {reservation.villas?.location && (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        <i
+                          className="fa-solid fa-location-dot mr-1.5 text-primary"
+                          aria-hidden="true"
+                        />
+                        {reservation.villas.location}
+                      </p>
+                    )}
+                    <dl className="mt-4 space-y-2 text-sm">
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">Arrivée</dt>
+                        <dd className="font-semibold">{formatDateFr(reservation.check_in)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">Départ</dt>
+                        <dd className="font-semibold">{formatDateFr(reservation.check_out)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">Voyageurs</dt>
+                        <dd className="font-semibold text-right">
+                          Adultes : {reservation.guests}, enfants : {Number(reservation.children ?? 0)} (gratuits)
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">Titulaire</dt>
+                        <dd className="font-semibold break-words text-right min-w-0 max-w-[60%]">{reservation.guest_name}</dd>
+                      </div>
+                      {Boolean(reservation.guest_address) && (
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-muted-foreground shrink-0">Adresse</dt>
+                          <dd className="font-semibold text-right break-words min-w-0">
+                            {reservation.guest_address}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
 
-            {reservation.status === "expired" && (
-              <div className="rounded-3xl border border-border bg-muted/70 p-6 text-sm text-muted-foreground">
-                <p className="font-semibold text-base text-foreground">
-                  <i className="fa-solid fa-hourglass-end mr-2 text-primary" aria-hidden="true" />
-                  Demande expirée
-                </p>
-                <p className="mt-2">
-                <p className="mt-2">
-                  Le délai pour la validation du virement a expiré. Les dates du séjour
-                  ont été automatiquement libérées dans le calendrier public.
-                </p>
-                </p>
+                  <TrackingBreakdown reservation={reservation} />
+                </div>
               </div>
-            )}
 
-            {reservation.status === "refund_pending" && (
-              <div className="rounded-3xl border border-border bg-sand/30 p-6 text-sm">
-                Votre demande de remboursement est en cours de traitement. Le remboursement
-                interviendra sous 24h.
+              {/* Bloc coordonnées bancaires */}
+              {showBankDetails && result?.bank && (
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+                  <h3 className="font-display text-xl">
+                    <i
+                      className="fa-solid fa-building-columns mr-2 text-primary"
+                      aria-hidden="true"
+                    />
+                    Coordonnées bancaires pour le virement
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Indiquez obligatoirement la référence <strong>{reservation.reference}</strong> dans le libellé de votre virement.
+                  </p>
+                  <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {[
+                      ["Titulaire", result.bank.account_holder],
+                      ["Banque", result.bank.bank_name],
+                      ["IBAN", result.bank.iban],
+                      ["BIC", result.bank.bic],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-2xl bg-secondary/50 p-4">
+                        <dt className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                          {label}
+                        </dt>
+                        <dd className="mt-1 font-semibold break-all">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+
+              {/* Documents & Justificatifs */}
+              <div className="rounded-3xl border border-border bg-card p-6 shadow-soft space-y-4">
+                <h3 className="font-display text-xl">
+                  <i className="fa-solid fa-file-lines mr-2 text-primary" aria-hidden="true" />
+                  Documents et justificatifs
+                </h3>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadReservationVoucher(
+                        reservation as unknown as VoucherReservation,
+                        "demande",
+                        result?.bank,
+                      )
+                    }
+                    className="inline-flex items-center gap-2 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-primary hover:text-primary-foreground cursor-pointer"
+                  >
+                    <i className="fa-solid fa-download" aria-hidden="true" />
+                    Télécharger mon justificatif
+                  </button>
+                  {reservation.status === "confirmed" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadReservationVoucher(
+                          reservation as unknown as VoucherReservation,
+                          "confirmation",
+                          result?.bank,
+                        )
+                      }
+                      className="gradient-lagoon inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 cursor-pointer"
+                    >
+                      <i className="fa-solid fa-file-circle-check" aria-hidden="true" />
+                      Télécharger la confirmation de réservation
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-all duration-300 hover:bg-secondary cursor-pointer"
+                  >
+                    <i className="fa-solid fa-print" aria-hidden="true" />
+                    Imprimer le justificatif
+                  </button>
+                </div>
+
+                {/* Bouton WhatsApp */}
+                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2">
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105"
+                  >
+                    <i className="fa-brands fa-whatsapp text-lg" aria-hidden="true" />
+                    Envoyer ma capture sur WhatsApp
+                  </a>
+                  <p className="text-xs text-muted-foreground">
+                    Pensez à joindre votre capture d&apos;écran ou votre fichier dans la conversation WhatsApp avec le gestionnaire au {WHATSAPP_DISPLAY}.
+                  </p>
+                </div>
               </div>
-            )}
-            {reservation.status === "refunded" && (
-              <div className="rounded-3xl border border-border bg-palm/10 p-6 text-sm">
-                Remboursement effectué.
-              </div>
-            )}
-            {reservation.status === "refund_rejected" && (
-              <div className="rounded-3xl border border-border bg-destructive/10 p-6 text-sm">
-                Votre demande de remboursement a été rejetée. Contactez-nous pour en savoir plus.
-              </div>
-            )}
-          </div>
-        )}
+
+              {/* Justificatif visuel */}
+              <ReservationVoucher
+                reservation={reservation as unknown as VoucherReservation}
+                kind={reservation.status === "confirmed" ? "confirmation" : "demande"}
+              />
+
+              {["pending", "confirmed"].includes(reservation.status) && (
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+                  <h3 className="font-display text-xl">
+                    <i className="fa-solid fa-rotate-left mr-2 text-primary" aria-hidden="true" />
+                    Annuler ma réservation
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    L&apos;annulation est gratuite. Indiquez vos coordonnées bancaires pour recevoir le
+                    remboursement.
+                  </p>
+                  {!showCancel ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowCancel(true)}
+                      className="mt-4 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground cursor-pointer"
+                    >
+                      Annuler ma réservation
+                    </button>
+                  ) : (
+                    <form
+                      className="mt-4 space-y-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        refundMutation.mutate({
+                          reference: reservation.reference,
+                          email: email.trim(),
+                          holder: bankForm.holder,
+                          iban: bankForm.iban,
+                          bic: bankForm.bic,
+                        });
+                      }}
+                    >
+                      <input
+                        required
+                        placeholder="Titulaire du compte"
+                        value={bankForm.holder}
+                        onChange={(e) => setBankForm({ ...bankForm, holder: e.target.value })}
+                        className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
+                      />
+                      <input
+                        required
+                        placeholder="IBAN"
+                        value={bankForm.iban}
+                        onChange={(e) => setBankForm({ ...bankForm, iban: e.target.value })}
+                        className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
+                      />
+                      <input
+                        required
+                        placeholder="BIC"
+                        value={bankForm.bic}
+                        onChange={(e) => setBankForm({ ...bankForm, bic: e.target.value })}
+                        className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
+                      />
+                      <button
+                        type="submit"
+                        disabled={refundMutation.isPending}
+                        className="gradient-lagoon w-full rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50 cursor-pointer"
+                      >
+                        {refundMutation.isPending ? "Envoi en cours..." : "Confirmer l'annulation"}
+                      </button>
+                      {refundMutation.isError && (
+                        <p className="text-sm text-destructive">
+                          {(refundMutation.error as Error).message}
+                        </p>
+                      )}
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         <p className="mt-10 text-center text-sm text-muted-foreground">
           Pas encore de dossier ?{" "}
