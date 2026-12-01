@@ -11,6 +11,7 @@ import { updateReservationStatus, deleteReservation, blockReservationDates } fro
 import {
   STATUS_LABELS,
   bankSettingsQuery,
+  eachDateISO,
   formatDateFr,
   formatEUR,
   villasQuery,
@@ -143,6 +144,24 @@ function GestionPage() {
 
 /* ---------------- Réservations ---------------- */
 
+type DatesBlockedStatus = "all" | "partial" | "none";
+
+function getDatesBlockedStatus(
+  checkIn: string,
+  checkOut: string,
+  villaId: string,
+  blockedByVilla: Map<string, Set<string>>,
+): DatesBlockedStatus {
+  const nights = eachDateISO(checkIn.slice(0, 10), checkOut.slice(0, 10));
+  if (nights.length === 0) return "none";
+  const villaBlocked = blockedByVilla.get(villaId);
+  if (!villaBlocked || villaBlocked.size === 0) return "none";
+  const blockedCount = nights.filter((d) => villaBlocked.has(d)).length;
+  if (blockedCount === nights.length) return "all";
+  if (blockedCount > 0) return "partial";
+  return "none";
+}
+
 function ReservationsPanel() {
   const queryClient = useQueryClient();
   const updateStatus = useServerFn(updateReservationStatus);
@@ -152,6 +171,7 @@ function ReservationsPanel() {
       await blockDates({ data: { id } });
       toast.success('Dates bloquées ✓');
       queryClient.invalidateQueries({ queryKey: ["admin-reservations"] });
+      queryClient.invalidateQueries({ queryKey: ["blocked-dates-admin"] });
       queryClient.invalidateQueries({ queryKey: ["unavailable"] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -171,6 +191,32 @@ function ReservationsPanel() {
       return data ?? [];
     },
   });
+
+  const { data: blockedDatesRows = [] } = useQuery({
+    queryKey: ["blocked-dates-admin", "all"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("blocked_dates")
+        .select("villa_id, date");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const blockedByVilla = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const row of blockedDatesRows) {
+      const vid = String(row.villa_id);
+      const iso = String(row.date).slice(0, 10);
+      let set = map.get(vid);
+      if (!set) {
+        set = new Set<string>();
+        map.set(vid, set);
+      }
+      set.add(iso);
+    }
+    return map;
+  }, [blockedDatesRows]);
 
   async function setStatus(
     id: string,
@@ -290,6 +336,7 @@ function ReservationsPanel() {
       {data.map((row: Record<string, unknown>) => {
         const r = row as Record<string, unknown> & {
           id: string;
+          villa_id: string;
           reference: string;
           status: string;
           created_at: string;
@@ -308,6 +355,10 @@ function ReservationsPanel() {
           guest_address?: string;
           villas?: { name: string; location: string } | null;
         };
+        const datesBlockedStatus =
+          r.status === "pending" || r.status === "accepted"
+            ? getDatesBlockedStatus(r.check_in, r.check_out, r.villa_id, blockedByVilla)
+            : "none";
 
         return (
           <article
@@ -329,6 +380,18 @@ function ReservationsPanel() {
                     Pense à débloquer les dates.
                   </span>
                 )}
+                {(r.status === "pending" || r.status === "accepted") &&
+                  datesBlockedStatus === "all" && (
+                    <span className="rounded-full bg-palm/15 px-2.5 py-0.5 text-xs font-semibold text-palm">
+                      Dates bloquées ✓
+                    </span>
+                  )}
+                {(r.status === "pending" || r.status === "accepted") &&
+                  datesBlockedStatus === "partial" && (
+                    <span className="rounded-full border border-orange-300 bg-orange-500/15 px-2.5 py-0.5 text-xs font-semibold text-orange-700">
+                      Dates déjà en partie bloquées
+                    </span>
+                  )}
               </div>
               <p className="text-muted-foreground break-words">
                 {r.guest_name} · {r.guest_email} · {r.guest_phone}
@@ -416,7 +479,7 @@ function ReservationsPanel() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => blockDates({ data: { id: r.id } })}
+                      onClick={() => blockDatesHandler(r.id)}
                       className="rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-calendar-xmark mr-1.5" aria-hidden="true" />
@@ -919,7 +982,7 @@ function BlockedDatesPanel() {
     }
     toast.success(`Date du ${formatDateFr(norm)} bloquée avec succès !`);
     setInputDate("");
-    queryClient.invalidateQueries({ queryKey: ["blocked-dates-admin", selected] });
+    queryClient.invalidateQueries({ queryKey: ["blocked-dates-admin"] });
     queryClient.invalidateQueries({ queryKey: ["unavailable", selected] });
   }
 
@@ -946,7 +1009,7 @@ function BlockedDatesPanel() {
       }
     }
     toast.success("Date débloquée avec succès !");
-    queryClient.invalidateQueries({ queryKey: ["blocked-dates-admin", selected] });
+    queryClient.invalidateQueries({ queryKey: ["blocked-dates-admin"] });
     queryClient.invalidateQueries({ queryKey: ["unavailable", selected] });
   }
 
