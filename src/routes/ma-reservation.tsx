@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Reveal } from "@/components/site/Reveal";
-import { getReservationByReference, requestRefund } from "@/lib/reservations.functions";
+import { getReservationByReference, requestRefund, cancelReservationByGuest } from "@/lib/reservations.functions";
 import {
   ReservationVoucher,
   downloadReservationVoucher,
@@ -231,12 +231,25 @@ function MyReservationPage() {
   const [email, setEmail] = useState("");
   const lookup = useServerFn(getReservationByReference);
   const refund = useServerFn(requestRefund);
+  const cancel = useServerFn(cancelReservationByGuest);
   const [showCancel, setShowCancel] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [bankForm, setBankForm] = useState({ holder: "", iban: "", bic: "" });
 
   const mutation = useMutation({
     mutationFn: (payload: { reference: string; email: string }) => lookup({ data: payload }),
-    onSuccess: () => setShowCancel(false),
+    onSuccess: () => {
+      setShowCancel(false);
+      setConfirmCancel(false);
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (payload: { reference: string; email: string }) => cancel({ data: payload }),
+    onSuccess: () => {
+      setConfirmCancel(false);
+      mutation.mutate({ reference: reference.trim().toUpperCase(), email: email.trim() });
+    },
   });
 
   const refundMutation = useMutation({
@@ -638,23 +651,120 @@ function MyReservationPage() {
                 kind={reservation.status === "confirmed" ? "confirmation" : "demande"}
               />
 
-              {["pending", "confirmed"].includes(reservation.status) && (
+              {/* Annulation pour statuts pending et accepted */}
+              {["pending", "accepted"].includes(reservation.status) && (
                 <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
                   <h3 className="font-display text-xl">
                     <i className="fa-solid fa-rotate-left mr-2 text-primary" aria-hidden="true" />
                     Annuler ma réservation
                   </h3>
                   <p className="mt-2 text-sm text-muted-foreground">
+                    L&apos;annulation est gratuite et sans frais.
+                  </p>
+
+                  {!confirmCancel ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCancel(true)}
+                      className="mt-4 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground cursor-pointer"
+                    >
+                      Annuler ma réservation
+                    </button>
+                  ) : (
+                    <div className="mt-4 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 space-y-3">
+                      <p className="text-sm font-semibold text-destructive">
+                        Confirmez-vous l&apos;annulation ? Elle est gratuite et définitive.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={cancelMutation.isPending}
+                          onClick={() =>
+                            cancelMutation.mutate({
+                              reference: reservation.reference,
+                              email: email.trim(),
+                            })
+                          }
+                          className="rounded-full bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground shadow-soft transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                        >
+                          {cancelMutation.isPending ? "Annulation en cours..." : "Oui, annuler"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cancelMutation.isPending}
+                          onClick={() => setConfirmCancel(false)}
+                          className="rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary cursor-pointer"
+                        >
+                          Non, garder ma réservation
+                        </button>
+                      </div>
+                      {cancelMutation.isError && (
+                        <p className="text-xs text-destructive">
+                          {(cancelMutation.error as Error).message}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Message et WhatsApp pour réservation annulée */}
+              {reservation.status === "cancelled" && (
+                <div className="rounded-3xl border border-destructive/20 bg-destructive/5 p-6 shadow-soft space-y-3">
+                  <div className="flex items-start gap-3">
+                    <i className="fa-solid fa-circle-xmark mt-1 text-destructive text-lg" aria-hidden="true" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-base text-foreground">
+                        Votre réservation est annulée. Si vous aviez déjà effectué un virement, contactez-nous sur WhatsApp pour le remboursement.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-2">
+                    <a
+                      href={`${WHATSAPP_LINK}?text=${encodeURIComponent(
+                        `Bonjour, j'ai annulé ma réservation ${reservation.reference} et je souhaite un remboursement.`,
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105"
+                    >
+                      <i className="fa-brands fa-whatsapp text-lg" aria-hidden="true" />
+                      Contacter sur WhatsApp pour le remboursement
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* Statut confirmed : conserve le formulaire de remboursement existant (requestRefund) */}
+              {reservation.status === "confirmed" && (
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+                  <h3 className="font-display text-xl">
+                    <i className="fa-solid fa-rotate-left mr-2 text-primary" aria-hidden="true" />
+                    Demande d&apos;annulation et de remboursement
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
                     L&apos;annulation est gratuite. Indiquez vos coordonnées bancaires pour recevoir le
                     remboursement.
                   </p>
-                  {!showCancel ? (
+                  <div className="mt-3 rounded-2xl bg-secondary/50 p-4 text-sm">
+                    <span className="text-muted-foreground">Montant à rembourser : </span>
+                    <strong className="font-display text-base text-foreground">
+                      {formatEUR(Number(reservation.amount_paid))}
+                    </strong>
+                  </div>
+
+                  {refundMutation.isSuccess ? (
+                    <div className="mt-4 rounded-2xl border border-palm/30 bg-palm/10 p-4 text-sm font-medium text-palm">
+                      <i className="fa-solid fa-circle-check mr-2" aria-hidden="true" />
+                      Votre demande est en cours de traitement, remboursement sous 24 h.
+                    </div>
+                  ) : !showCancel ? (
                     <button
                       type="button"
                       onClick={() => setShowCancel(true)}
                       className="mt-4 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground cursor-pointer"
                     >
-                      Annuler ma réservation
+                      Demander l&apos;annulation et le remboursement
                     </button>
                   ) : (
                     <form
@@ -691,13 +801,22 @@ function MyReservationPage() {
                         onChange={(e) => setBankForm({ ...bankForm, bic: e.target.value })}
                         className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
                       />
-                      <button
-                        type="submit"
-                        disabled={refundMutation.isPending}
-                        className="gradient-lagoon w-full rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50 cursor-pointer"
-                      >
-                        {refundMutation.isPending ? "Envoi en cours..." : "Confirmer l'annulation"}
-                      </button>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="submit"
+                          disabled={refundMutation.isPending}
+                          className="gradient-lagoon rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50 cursor-pointer"
+                        >
+                          {refundMutation.isPending ? "Envoi en cours..." : "Confirmer l'annulation"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCancel(false)}
+                          className="rounded-full bg-secondary px-5 py-3 text-sm font-semibold text-secondary-foreground transition-colors hover:bg-muted cursor-pointer"
+                        >
+                          Fermer
+                        </button>
+                      </div>
                       {refundMutation.isError && (
                         <p className="text-sm text-destructive">
                           {(refundMutation.error as Error).message}
@@ -705,6 +824,14 @@ function MyReservationPage() {
                       )}
                     </form>
                   )}
+                </div>
+              )}
+
+              {/* Message si demande de remboursement en cours */}
+              {reservation.status === "refund_pending" && (
+                <div className="rounded-3xl border border-palm/30 bg-palm/10 p-6 text-sm font-medium text-palm">
+                  <i className="fa-solid fa-clock mr-2" aria-hidden="true" />
+                  Votre demande est en cours de traitement, remboursement sous 24 h.
                 </div>
               )}
             </div>

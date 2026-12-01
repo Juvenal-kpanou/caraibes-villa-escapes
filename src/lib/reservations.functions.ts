@@ -231,6 +231,56 @@ export const getReservationByReference = createServerFn({ method: "POST" })
     return { reservation, bank };
   });
 
+/** Client : annulation gratuite directe pour statuts pending et accepted (sans coordonnées bancaires). */
+export const cancelReservationByGuest = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        reference: z.string().trim().min(4).max(40),
+        email: z.string().trim().email().max(255),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const reference = data.reference.trim().toUpperCase();
+    const email = data.email.trim().toLowerCase();
+
+    const { data: existing, error } = await supabaseAdmin
+      .from("reservations")
+      .select("id, status, guest_email")
+      .eq("reference", reference)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Erreur lors de la recherche pour annulation :", error);
+      throw new Error("Référence ou e-mail incorrect, ou annulation impossible pour ce statut.");
+    }
+
+    if (
+      !existing ||
+      String(existing.guest_email ?? "")
+        .trim()
+        .toLowerCase() !== email ||
+      !["pending", "accepted"].includes(existing.status)
+    ) {
+      throw new Error("Référence ou e-mail incorrect, ou annulation impossible pour ce statut.");
+    }
+
+    const { error: updateError } = await supabaseAdmin
+      .from("reservations")
+      .update({ status: "cancelled" })
+      .eq("id", existing.id)
+      .in("status", ["pending", "accepted"]);
+
+    if (updateError) {
+      console.error("Erreur lors de l'annulation :", updateError);
+      throw new Error("Erreur lors de l'annulation. Merci de réessayer.");
+    }
+
+    return { ok: true };
+  });
+
 /** Client : demande d'annulation + remboursement, gratuite. */
 export const requestRefund = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>

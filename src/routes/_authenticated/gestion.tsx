@@ -324,6 +324,11 @@ function ReservationsPanel() {
                     En attente de vérification
                   </span>
                 )}
+                {r.status === "cancelled" && (
+                  <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-semibold text-destructive">
+                    Pense à débloquer les dates.
+                  </span>
+                )}
               </div>
               <p className="text-muted-foreground break-words">
                 {r.guest_name} · {r.guest_email} · {r.guest_phone}
