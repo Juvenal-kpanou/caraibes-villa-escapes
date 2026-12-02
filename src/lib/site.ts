@@ -2,8 +2,8 @@ export const SITE_NAME = "Antilla Stay";
 export const SITE_TAGLINE = "Guadeloupe";
 export const CONTACT_EMAIL = "villaguadeloupe14@gmail.com";
 /** Numéro au format international sans espaces ni le 0 initial pour wa.me */
-export const WHATSAPP_NUMBER = "33780957372";
-export const WHATSAPP_DISPLAY = "+33 7 80 95 73 72";
+export const WHATSAPP_NUMBER = "33757752490";
+export const WHATSAPP_DISPLAY = "+33 7 57 75 24 90";
 export const WHATSAPP_LINK = `https://wa.me/${WHATSAPP_NUMBER}`;
 
 export const CHECK_IN_TIME = "10h00";

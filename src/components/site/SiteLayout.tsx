@@ -148,7 +148,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
                 <i className="fa-brands fa-tiktok text-sm" aria-hidden="true" />
               </a>
               <a
-                href="https://wa.me/33780957372"
+                href="https://wa.me/33757752490"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="WhatsApp"
@@ -172,7 +172,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
 
       {/* Bouton WhatsApp flottant avec animation de pulsation et support iOS Safe Area */}
       <a
-        href="https://wa.me/33780957372?text=Bonjour%2C%20je%20souhaite%20avoir%20des%20informations%20sur%20une%20villa"
+        href="https://wa.me/33757752490?text=Bonjour%2C%20je%20souhaite%20avoir%20des%20informations%20sur%20une%20villa"
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Contacter sur WhatsApp"
