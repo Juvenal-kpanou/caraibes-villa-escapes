@@ -57,7 +57,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
             type="button"
             aria-label="Ouvrir le menu"
             onClick={() => setOpen((v) => !v)}
-            className="rounded-full border border-border p-2.5 text-foreground md:hidden shrink-0"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border p-2.5 text-foreground md:hidden shrink-0"
           >
             <i className={open ? "fa-solid fa-xmark" : "fa-solid fa-bars"} aria-hidden="true" />
           </button>
@@ -70,7 +70,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 onClick={() => setOpen(false)}
-                className="block rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-secondary/70"
+                className="flex min-h-[44px] items-center rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-secondary/70"
               >
                 {item.label}
               </Link>
@@ -79,9 +79,9 @@ export function SiteLayout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1 w-full max-w-full overflow-x-hidden min-w-0">{children}</main>
+      <main className="flex-1 w-full max-w-full min-w-0">{children}</main>
 
-      <footer className="mt-20 border-t border-border bg-sand text-sand-foreground w-full max-w-full overflow-x-hidden min-w-0 pb-[env(safe-area-inset-bottom)]">
+      <footer className="mt-20 border-t border-border bg-sand text-sand-foreground w-full max-w-full min-w-0 pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-12 sm:grid-cols-2 lg:grid-cols-4 min-w-0">
           <div className="min-w-0">
             <p className="font-display text-xl">{SITE_NAME}</p>
@@ -143,7 +143,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="TikTok"
-                className="flex size-9 items-center justify-center rounded-full bg-background text-primary shadow-soft transition-transform duration-300 hover:-translate-y-0.5 hover:bg-primary hover:text-primary-foreground"
+                className="flex size-11 items-center justify-center rounded-full bg-background text-primary shadow-soft transition-transform duration-300 hover:-translate-y-0.5 hover:bg-primary hover:text-primary-foreground"
               >
                 <i className="fa-brands fa-tiktok text-sm" aria-hidden="true" />
               </a>
@@ -152,7 +152,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="WhatsApp"
-                className="flex size-9 items-center justify-center rounded-full bg-background text-primary shadow-soft transition-transform duration-300 hover:-translate-y-0.5 hover:bg-primary hover:text-primary-foreground"
+                className="flex size-11 items-center justify-center rounded-full bg-background text-primary shadow-soft transition-transform duration-300 hover:-translate-y-0.5 hover:bg-primary hover:text-primary-foreground"
               >
                 <i className="fa-brands fa-whatsapp text-base" aria-hidden="true" />
               </a>

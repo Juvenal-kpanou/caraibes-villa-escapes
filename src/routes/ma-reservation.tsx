@@ -297,8 +297,8 @@ function MyReservationPage() {
 
   return (
     <SiteLayout>
-      <section className="bg-gradient-to-b from-secondary/40 to-background">
-        <div className="mx-auto w-full max-w-3xl px-4 py-14 text-center md:py-20">
+      <section className="bg-gradient-to-b from-secondary/40 to-background w-full max-w-full">
+        <div className="mx-auto w-full max-w-3xl px-4 py-14 text-center md:py-20 min-w-0">
           <Reveal>
             <p className="text-xs uppercase tracking-[0.24em] text-primary">
               Suivi de dossier (Sans compte)
@@ -312,8 +312,8 @@ function MyReservationPage() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-3xl px-4 pb-20">
-        <Reveal>
+      <section className="mx-auto w-full max-w-3xl px-4 pb-20 min-w-0">
+        <Reveal className="min-w-0 w-full max-w-full">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -322,10 +322,10 @@ function MyReservationPage() {
               if (ref.length >= 4 && mail.includes("@"))
                 mutation.mutate({ reference: ref, email: mail });
             }}
-            className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-soft"
+            className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-soft w-full max-w-full min-w-0"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block w-full space-y-1.5 text-sm">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-w-0">
+              <label className="block w-full space-y-1.5 text-sm min-w-0">
                 <span className="block font-medium text-foreground">
                   Référence de réservation
                 </span>
@@ -335,10 +335,10 @@ function MyReservationPage() {
                   onChange={(e) => setReference(e.target.value.toUpperCase())}
                   placeholder="ANT-XXXXXXXXXX"
                   required
-                  className="w-full rounded-2xl border border-border bg-background px-4 py-3 tracking-[0.08em] outline-none transition focus:border-primary"
+                  className="w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 tracking-[0.08em] outline-none transition focus:border-primary"
                 />
               </label>
-              <label className="block w-full space-y-1.5 text-sm">
+              <label className="block w-full space-y-1.5 text-sm min-w-0">
                 <span className="block font-medium text-foreground">
                   E-mail du dossier
                 </span>
@@ -348,7 +348,7 @@ function MyReservationPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="votre@email.com"
                   required
-                  className="w-full rounded-2xl border border-border bg-background px-4 py-3 outline-none transition focus:border-primary"
+                  className="w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 outline-none transition focus:border-primary"
                 />
               </label>
             </div>
@@ -357,7 +357,7 @@ function MyReservationPage() {
               disabled={
                 mutation.isPending || reference.trim().length < 4 || !email.trim().includes("@")
               }
-              className="w-full sm:w-auto self-start rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 disabled:opacity-60 cursor-pointer"
+              className="w-full sm:w-auto self-start min-h-[44px] rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 disabled:opacity-60 cursor-pointer"
             >
               {mutation.isPending ? (
                 <>
@@ -401,10 +401,10 @@ function MyReservationPage() {
           const whatsappHref = `${WHATSAPP_LINK}?text=${encodeURIComponent(whatsappMessage)}`;
 
           return (
-            <div className="mt-8 space-y-6 animate-pop">
+            <div className="mt-8 space-y-6 animate-pop w-full max-w-full min-w-0">
               {/* Bloc statut */}
               <div
-                className={`rounded-3xl border p-5 sm:p-6 shadow-soft ${reservation.status === "confirmed"
+                className={`rounded-3xl border p-5 sm:p-6 shadow-soft w-full max-w-full min-w-0 ${reservation.status === "confirmed"
                   ? "border-palm/30 bg-palm/10 text-foreground"
                   : reservation.status === "pending"
                     ? "border-amber-300 bg-amber-500/10 text-foreground"
@@ -415,22 +415,22 @@ function MyReservationPage() {
                         : "border-border bg-card text-foreground"
                   }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+                  <div className="flex flex-wrap items-center gap-3 min-w-0">
                     <span
                       className={`inline-flex items-center rounded-full px-4 py-1.5 text-sm font-semibold ${STATUS_STYLES[reservation.status] ?? "bg-secondary text-secondary-foreground"
                         }`}
                     >
                       {STATUS_LABELS[reservation.status] ?? reservation.status}
                     </span>
-                    <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-medium">
+                    <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-medium break-words [overflow-wrap:anywhere] min-w-0">
                       {reservation.reference}
                     </span>
                   </div>
                 </div>
-                <div className="mt-3 flex items-start gap-3">
+                <div className="mt-3 flex items-start gap-3 min-w-0">
                   <i
-                    className={`mt-0.5 text-lg ${reservation.status === "confirmed"
+                    className={`mt-0.5 shrink-0 text-lg ${reservation.status === "confirmed"
                       ? "fa-solid fa-circle-check text-palm"
                       : reservation.status === "pending"
                         ? "fa-solid fa-clock text-amber-600"
@@ -442,7 +442,7 @@ function MyReservationPage() {
                       }`}
                     aria-hidden="true"
                   />
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                     <p className="font-semibold text-base sm:text-lg">{statusMessage}</p>
                     {reservation.status === "pending" && (
                       <p className="text-sm text-muted-foreground">
@@ -488,13 +488,13 @@ function MyReservationPage() {
               </div>
 
               {/* Dossier de réservation */}
-              <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:p-6">
-                  <div>
+              <div className="rounded-3xl border border-border bg-card shadow-soft w-full max-w-full min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-4 sm:p-6 min-w-0">
+                  <div className="min-w-0">
                     <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                       Référence
                     </p>
-                    <p className="font-display text-2xl">{reservation.reference}</p>
+                    <p className="font-display text-2xl break-words [overflow-wrap:anywhere]">{reservation.reference}</p>
                   </div>
                   <span
                     className={`rounded-full px-4 py-1.5 text-sm font-semibold ${STATUS_STYLES[reservation.status] ?? "bg-secondary text-secondary-foreground"
@@ -504,11 +504,11 @@ function MyReservationPage() {
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-5 p-4 sm:p-6 md:grid md:grid-cols-2 md:gap-6">
+                <div className="grid grid-cols-1 gap-5 p-4 sm:p-6 md:grid-cols-2 md:gap-6 min-w-0">
                   <div className="min-w-0">
-                    <h2 className="font-display text-xl break-words">{reservation.villas?.name ?? "Villa"}</h2>
+                    <h2 className="font-display text-xl break-words [overflow-wrap:anywhere]">{reservation.villas?.name ?? "Villa"}</h2>
                     {reservation.villas?.location && (
-                      <p className="mt-1 text-sm text-muted-foreground">
+                      <p className="mt-1 text-sm text-muted-foreground break-words [overflow-wrap:anywhere]">
                         <i
                           className="fa-solid fa-location-dot mr-1.5 text-primary"
                           aria-hidden="true"
@@ -516,29 +516,35 @@ function MyReservationPage() {
                         {reservation.villas.location}
                       </p>
                     )}
-                    <dl className="mt-4 space-y-2 text-sm">
-                      <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground">Arrivée</dt>
-                        <dd className="font-semibold">{formatDateFr(reservation.check_in)}</dd>
+                    <dl className="mt-4 space-y-2 text-sm min-w-0">
+                      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 min-w-0">
+                        <dt className="text-muted-foreground shrink-0">Arrivée</dt>
+                        <dd className="font-semibold text-right break-words [overflow-wrap:anywhere] min-w-0">{formatDateFr(reservation.check_in)}</dd>
                       </div>
-                      <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground">Départ</dt>
-                        <dd className="font-semibold">{formatDateFr(reservation.check_out)}</dd>
+                      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 min-w-0">
+                        <dt className="text-muted-foreground shrink-0">Départ</dt>
+                        <dd className="font-semibold text-right break-words [overflow-wrap:anywhere] min-w-0">{formatDateFr(reservation.check_out)}</dd>
                       </div>
-                      <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground">Voyageurs</dt>
-                        <dd className="font-semibold text-right">
+                      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 min-w-0">
+                        <dt className="text-muted-foreground shrink-0">Voyageurs</dt>
+                        <dd className="font-semibold text-right break-words [overflow-wrap:anywhere] min-w-0">
                           Adultes : {reservation.guests}, enfants : {Number(reservation.children ?? 0)} (gratuits)
                         </dd>
                       </div>
-                      <div className="flex justify-between gap-4">
-                        <dt className="text-muted-foreground">Titulaire</dt>
-                        <dd className="font-semibold break-words text-right min-w-0 max-w-[60%]">{reservation.guest_name}</dd>
+                      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 min-w-0">
+                        <dt className="text-muted-foreground shrink-0">Titulaire</dt>
+                        <dd className="font-semibold text-right break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{reservation.guest_name}</dd>
                       </div>
+                      {Boolean(reservation.guest_email) && (
+                        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 min-w-0">
+                          <dt className="text-muted-foreground shrink-0">E-mail</dt>
+                          <dd className="font-semibold text-right break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{reservation.guest_email}</dd>
+                        </div>
+                      )}
                       {Boolean(reservation.guest_address) && (
-                        <div className="flex justify-between gap-4">
+                        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 min-w-0">
                           <dt className="text-muted-foreground shrink-0">Adresse</dt>
-                          <dd className="font-semibold text-right break-words min-w-0">
+                          <dd className="font-semibold text-right break-words [overflow-wrap:anywhere] min-w-0 max-w-full">
                             {reservation.guest_address}
                           </dd>
                         </div>
@@ -552,7 +558,7 @@ function MyReservationPage() {
 
               {/* Bloc coordonnées bancaires */}
               {showBankDetails && result?.bank && (
-                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft w-full max-w-full min-w-0">
                   <h3 className="font-display text-xl">
                     <i
                       className="fa-solid fa-building-columns mr-2 text-primary"
@@ -560,21 +566,21 @@ function MyReservationPage() {
                     />
                     Coordonnées bancaires pour le virement
                   </h3>
-                  <p className="mt-2 text-sm text-muted-foreground">
+                  <p className="mt-2 text-sm text-muted-foreground break-words [overflow-wrap:anywhere]">
                     Indiquez obligatoirement la référence <strong>{reservation.reference}</strong> dans le libellé de votre virement.
                   </p>
-                  <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 min-w-0">
                     {[
                       ["Titulaire", result.bank.account_holder],
                       ["Banque", result.bank.bank_name],
                       ["IBAN", result.bank.iban],
                       ["BIC", result.bank.bic],
                     ].map(([label, value]) => (
-                      <div key={label} className="rounded-2xl bg-secondary/50 p-4">
+                      <div key={label} className="rounded-2xl bg-secondary/50 p-4 min-w-0">
                         <dt className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                           {label}
                         </dt>
-                        <dd className="mt-1 font-semibold break-all">{value}</dd>
+                        <dd className="mt-1 font-semibold break-words [overflow-wrap:anywhere]">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -582,7 +588,7 @@ function MyReservationPage() {
               )}
 
               {/* Documents & Justificatifs */}
-              <div className="rounded-3xl border border-border bg-card p-6 shadow-soft space-y-4">
+              <div className="rounded-3xl border border-border bg-card p-6 shadow-soft space-y-4 w-full max-w-full min-w-0">
                 <h3 className="font-display text-xl">
                   <i className="fa-solid fa-file-lines mr-2 text-primary" aria-hidden="true" />
                   Documents et justificatifs
@@ -597,7 +603,7 @@ function MyReservationPage() {
                         result?.bank,
                       )
                     }
-                    className="inline-flex items-center gap-2 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-primary hover:text-primary-foreground cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-primary hover:text-primary-foreground cursor-pointer"
                   >
                     <i className="fa-solid fa-download" aria-hidden="true" />
                     Télécharger mon justificatif
@@ -612,7 +618,7 @@ function MyReservationPage() {
                           result?.bank,
                         )
                       }
-                      className="gradient-lagoon inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 cursor-pointer"
+                      className="gradient-lagoon inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 cursor-pointer"
                     >
                       <i className="fa-solid fa-file-circle-check" aria-hidden="true" />
                       Télécharger la confirmation de réservation
@@ -621,7 +627,7 @@ function MyReservationPage() {
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-all duration-300 hover:bg-secondary cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-all duration-300 hover:bg-secondary cursor-pointer"
                   >
                     <i className="fa-solid fa-print" aria-hidden="true" />
                     Imprimer le justificatif
@@ -629,12 +635,12 @@ function MyReservationPage() {
                 </div>
 
                 {/* Bouton WhatsApp */}
-                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2">
+                <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2 min-w-0">
                   <a
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105"
+                    className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105"
                   >
                     <i className="fa-brands fa-whatsapp text-lg" aria-hidden="true" />
                     Envoyer ma capture sur WhatsApp
@@ -653,7 +659,7 @@ function MyReservationPage() {
 
               {/* Annulation pour statuts pending et accepted */}
               {["pending", "accepted"].includes(reservation.status) && (
-                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft w-full max-w-full min-w-0">
                   <h3 className="font-display text-xl">
                     <i className="fa-solid fa-rotate-left mr-2 text-primary" aria-hidden="true" />
                     Annuler ma réservation
@@ -666,12 +672,12 @@ function MyReservationPage() {
                     <button
                       type="button"
                       onClick={() => setConfirmCancel(true)}
-                      className="mt-4 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground cursor-pointer"
+                      className="mt-4 min-h-[44px] rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground cursor-pointer"
                     >
                       Annuler ma réservation
                     </button>
                   ) : (
-                    <div className="mt-4 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 space-y-3">
+                    <div className="mt-4 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 space-y-3 min-w-0">
                       <p className="text-sm font-semibold text-destructive">
                         Confirmez-vous l&apos;annulation ? Elle est gratuite et définitive.
                       </p>
@@ -685,7 +691,7 @@ function MyReservationPage() {
                               email: email.trim(),
                             })
                           }
-                          className="rounded-full bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground shadow-soft transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                          className="min-h-[44px] rounded-full bg-destructive px-5 py-2.5 text-sm font-semibold text-destructive-foreground shadow-soft transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
                         >
                           {cancelMutation.isPending ? "Annulation en cours..." : "Oui, annuler"}
                         </button>
@@ -693,7 +699,7 @@ function MyReservationPage() {
                           type="button"
                           disabled={cancelMutation.isPending}
                           onClick={() => setConfirmCancel(false)}
-                          className="rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary cursor-pointer"
+                          className="min-h-[44px] rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary cursor-pointer"
                         >
                           Non, garder ma réservation
                         </button>
@@ -710,10 +716,10 @@ function MyReservationPage() {
 
               {/* Message et WhatsApp pour réservation annulée */}
               {reservation.status === "cancelled" && (
-                <div className="rounded-3xl border border-destructive/20 bg-destructive/5 p-6 shadow-soft space-y-3">
-                  <div className="flex items-start gap-3">
-                    <i className="fa-solid fa-circle-xmark mt-1 text-destructive text-lg" aria-hidden="true" />
-                    <div className="space-y-1">
+                <div className="rounded-3xl border border-destructive/20 bg-destructive/5 p-6 shadow-soft space-y-3 w-full max-w-full min-w-0">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <i className="fa-solid fa-circle-xmark mt-1 shrink-0 text-destructive text-lg" aria-hidden="true" />
+                    <div className="space-y-1 min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                       <p className="font-semibold text-base text-foreground">
                         Votre réservation est annulée. Si vous aviez déjà effectué un virement, contactez-nous sur WhatsApp pour le remboursement.
                       </p>
@@ -726,7 +732,7 @@ function MyReservationPage() {
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105"
+                      className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all hover:brightness-105"
                     >
                       <i className="fa-brands fa-whatsapp text-lg" aria-hidden="true" />
                       Contacter sur WhatsApp pour le remboursement
@@ -737,7 +743,7 @@ function MyReservationPage() {
 
               {/* Statut confirmed : conserve le formulaire de remboursement existant (requestRefund) */}
               {reservation.status === "confirmed" && (
-                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-soft w-full max-w-full min-w-0">
                   <h3 className="font-display text-xl">
                     <i className="fa-solid fa-rotate-left mr-2 text-primary" aria-hidden="true" />
                     Demande d&apos;annulation et de remboursement
@@ -762,13 +768,13 @@ function MyReservationPage() {
                     <button
                       type="button"
                       onClick={() => setShowCancel(true)}
-                      className="mt-4 rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground cursor-pointer"
+                      className="mt-4 min-h-[44px] rounded-full bg-secondary px-5 py-2.5 text-sm font-semibold text-secondary-foreground transition-all duration-300 hover:bg-destructive hover:text-destructive-foreground cursor-pointer"
                     >
                       Demander l&apos;annulation et le remboursement
                     </button>
                   ) : (
                     <form
-                      className="mt-4 space-y-3"
+                      className="mt-4 space-y-3 min-w-0"
                       onSubmit={(e) => {
                         e.preventDefault();
                         refundMutation.mutate({
@@ -780,39 +786,54 @@ function MyReservationPage() {
                         });
                       }}
                     >
-                      <input
-                        required
-                        placeholder="Titulaire du compte"
-                        value={bankForm.holder}
-                        onChange={(e) => setBankForm({ ...bankForm, holder: e.target.value })}
-                        className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                      />
-                      <input
-                        required
-                        placeholder="IBAN"
-                        value={bankForm.iban}
-                        onChange={(e) => setBankForm({ ...bankForm, iban: e.target.value })}
-                        className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                      />
-                      <input
-                        required
-                        placeholder="BIC"
-                        value={bankForm.bic}
-                        onChange={(e) => setBankForm({ ...bankForm, bic: e.target.value })}
-                        className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-                      />
+                      <label className="block w-full space-y-1.5 text-sm min-w-0">
+                        <span className="block text-xs font-medium text-muted-foreground">
+                          Titulaire du compte
+                        </span>
+                        <input
+                          required
+                          placeholder="Titulaire du compte"
+                          value={bankForm.holder}
+                          onChange={(e) => setBankForm({ ...bankForm, holder: e.target.value })}
+                          className="w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 text-sm"
+                        />
+                      </label>
+                      <label className="block w-full space-y-1.5 text-sm min-w-0">
+                        <span className="block text-xs font-medium text-muted-foreground">
+                          IBAN
+                        </span>
+                        <input
+                          required
+                          placeholder="IBAN"
+                          value={bankForm.iban}
+                          onChange={(e) => setBankForm({ ...bankForm, iban: e.target.value })}
+                          className="w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 text-sm"
+                        />
+                      </label>
+                      <label className="block w-full space-y-1.5 text-sm min-w-0">
+                        <span className="block text-xs font-medium text-muted-foreground">
+                          BIC
+                        </span>
+                        <input
+                          required
+                          placeholder="BIC"
+                          value={bankForm.bic}
+                          onChange={(e) => setBankForm({ ...bankForm, bic: e.target.value })}
+                          className="w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 text-sm"
+                        />
+                      </label>
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button
                           type="submit"
                           disabled={refundMutation.isPending}
-                          className="gradient-lagoon rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50 cursor-pointer"
+                          className="gradient-lagoon min-h-[44px] rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50 cursor-pointer"
                         >
                           {refundMutation.isPending ? "Envoi en cours..." : "Confirmer l'annulation"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowCancel(false)}
-                          className="rounded-full bg-secondary px-5 py-3 text-sm font-semibold text-secondary-foreground transition-colors hover:bg-muted cursor-pointer"
+                          className="min-h-[44px] rounded-full bg-secondary px-5 py-3 text-sm font-semibold text-secondary-foreground transition-colors hover:bg-muted cursor-pointer"
                         >
                           Fermer
                         </button>

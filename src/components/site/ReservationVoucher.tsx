@@ -101,19 +101,19 @@ export function ReservationVoucher({
   const isConfirmation = kind === "confirmation";
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-4 sm:p-6 shadow-soft print:border-0 print:shadow-none min-w-0 w-full overflow-hidden overflow-x-auto">
+    <div className="rounded-3xl border border-border bg-card p-4 sm:p-6 shadow-soft print:border-0 print:shadow-none min-w-0 w-full max-w-full">
 
       {/* ── En-tête ─────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between min-w-0">
         <div className="min-w-0">
-          <p className="font-display text-2xl break-words">{SITE_NAME}</p>
+          <p className="font-display text-2xl break-words [overflow-wrap:anywhere]">{SITE_NAME}</p>
           <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground leading-relaxed">
             {isConfirmation ? "Confirmation de réservation" : "Demande de réservation"}
           </p>
         </div>
         <div className="sm:text-right min-w-0">
           <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Référence</p>
-          <p className="font-display text-lg sm:text-xl tracking-wider text-primary break-all">
+          <p className="font-display text-lg sm:text-xl tracking-wider text-primary break-words [overflow-wrap:anywhere]">
             {reservation.reference}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -133,33 +133,33 @@ export function ReservationVoucher({
       </div>
 
       {/* ── Corps : villa + client | montants ───────────────────────── */}
-      <div className="flex flex-col gap-5 py-5 md:grid md:grid-cols-2 md:gap-6">
+      <div className="grid grid-cols-1 gap-5 py-5 md:grid-cols-2 md:gap-6 min-w-0">
 
         {/* Colonne gauche : villa & client */}
-        <div className="space-y-2 text-sm min-w-0 break-words">
-          <h3 className="font-display text-lg break-words">{reservation.villas?.name ?? "Villa"}</h3>
-          <p className="text-muted-foreground">
+        <div className="space-y-2 text-sm min-w-0 break-words [overflow-wrap:anywhere]">
+          <h3 className="font-display text-lg break-words [overflow-wrap:anywhere]">{reservation.villas?.name ?? "Villa"}</h3>
+          <p className="text-muted-foreground break-words [overflow-wrap:anywhere]">
             <i className="fa-solid fa-location-dot mr-1.5 text-primary" aria-hidden="true" />
             {reservation.villas?.location ?? "Guadeloupe"}
           </p>
-          <p className="break-words">
+          <p className="break-words [overflow-wrap:anywhere]">
             <span className="text-muted-foreground">Client : </span>
             {reservation.guest_name}
           </p>
           {reservation.guest_email && (
-            <p className="break-words">
+            <p className="break-words [overflow-wrap:anywhere]">
               <span className="text-muted-foreground">E-mail : </span>
               {reservation.guest_email}
             </p>
           )}
           {reservation.guest_phone && (
-            <p className="break-words">
+            <p className="break-words [overflow-wrap:anywhere]">
               <span className="text-muted-foreground">Téléphone : </span>
               {reservation.guest_phone}
             </p>
           )}
           {reservation.guest_address && (
-            <p className="break-words">
+            <p className="break-words [overflow-wrap:anywhere]">
               <span className="text-muted-foreground">Adresse : </span>
               {reservation.guest_address}
             </p>
@@ -181,7 +181,7 @@ export function ReservationVoucher({
         </div>
 
         {/* Colonne droite : détail montant */}
-        <div className="space-y-2 rounded-2xl bg-secondary/50 p-4 sm:p-5 text-sm min-w-0 w-full overflow-x-auto">
+        <div className="space-y-2 rounded-2xl bg-secondary/50 p-4 sm:p-5 text-sm min-w-0 w-full max-w-full break-words [overflow-wrap:anywhere]">
           <p className="font-semibold">Détail du séjour</p>
 
           {/* Hébergement */}
@@ -301,25 +301,25 @@ export function ReservationVoucher({
 
       {/* ── Coordonnées bancaires ────────────────────────────────────── */}
       {bank && (
-        <div className="rounded-2xl border border-border bg-secondary/30 p-4 text-sm space-y-2 overflow-x-auto">
+        <div className="rounded-2xl border border-border bg-secondary/30 p-4 text-sm space-y-2 min-w-0 w-full max-w-full">
           <p className="font-semibold">
             <i className="fa-solid fa-building-columns mr-2 text-primary" aria-hidden="true" />
             Coordonnées bancaires pour le virement
           </p>
-          <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-xs">
+          <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-xs min-w-0">
             {[
               ["Titulaire", bank.account_holder],
               ["Banque", bank.bank_name],
               ["IBAN", bank.iban],
               ["BIC", bank.bic],
             ].map(([label, value]) => (
-              <div key={label}>
+              <div key={label} className="min-w-0">
                 <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-semibold break-all">{value}</dd>
+                <dd className="font-semibold break-words [overflow-wrap:anywhere]">{value}</dd>
               </div>
             ))}
           </dl>
-          <p className="text-xs font-medium text-primary">
+          <p className="text-xs font-medium text-primary break-words [overflow-wrap:anywhere]">
             <i className="fa-solid fa-triangle-exclamation mr-1.5" aria-hidden="true" />
             Indiquez obligatoirement la référence{" "}
             <strong>{reservation.reference}</strong> dans le motif du virement.
@@ -519,8 +519,10 @@ export function downloadReservationVoucher(
     .accent { color: #0f766e; }
     .surcharge { color: #92400e; font-weight: 600; }
     .italic { font-style: italic; color: #64748b; }
-    .break { word-break: break-all; }
-    .info p { margin: 5px 0; font-size: 13px; }
+    .break { overflow-wrap: anywhere; word-break: break-word; }
+    .info { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+    .info p { margin: 5px 0; font-size: 13px; overflow-wrap: anywhere; word-break: break-word; }
+    .info h2 { overflow-wrap: anywhere; word-break: break-word; }
     .footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; border-top: 1px solid #e2e8f0; margin-top: 24px; padding-top: 20px; }
     .stamp-container { position: relative; flex-shrink: 0; }
     .stamp-circle {

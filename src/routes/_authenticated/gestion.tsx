@@ -95,9 +95,9 @@ function GestionPage() {
 
   return (
     <SiteLayout>
-      <section className="mx-auto w-full max-w-6xl px-4 py-10 md:py-14">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+      <section className="mx-auto w-full max-w-6xl px-4 py-10 md:py-14 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.24em] text-primary">Espace gestionnaire</p>
             <h1 className="mt-2 font-display text-3xl md:text-4xl">Tableau de bord</h1>
           </div>
@@ -107,19 +107,19 @@ function GestionPage() {
               await supabase.auth.signOut();
               navigate({ to: "/" });
             }}
-            className="rounded-full border border-border px-5 py-2.5 text-sm transition-colors hover:bg-secondary"
+            className="min-h-[44px] rounded-full border border-border px-5 py-2.5 text-sm transition-colors hover:bg-secondary"
           >
             Se déconnecter
           </button>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-2">
+        <div className="mt-8 flex flex-wrap gap-2 min-w-0">
           {tabs.map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`rounded-full px-5 py-2.5 text-sm transition-all ${tab === t.key
+              className={`min-h-[44px] rounded-full px-5 py-2.5 text-sm transition-all ${tab === t.key
                   ? "gradient-lagoon font-semibold text-primary-foreground shadow-soft"
                   : "border border-border hover:bg-secondary"
                 }`}
@@ -130,7 +130,7 @@ function GestionPage() {
           ))}
         </div>
 
-        <div className="mt-8">
+        <div className="mt-8 w-full max-w-full min-w-0">
           {tab === "reservations" && <ReservationsPanel />}
           {tab === "remboursements" && <RefundsPanel />}
           {tab === "villas" && <VillasPanel />}
@@ -307,12 +307,12 @@ function ReservationsPanel() {
             <p className="mt-3 text-sm text-muted-foreground">
               Cette action est <strong>irréversible</strong>. La demande sera définitivement supprimée de la base de données.
             </p>
-            <div className="mt-5 flex gap-3">
+            <div className="mt-5 flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => handleDelete(confirmDeleteId)}
                 disabled={deleting}
-                className="flex-1 rounded-full bg-destructive px-4 py-2.5 text-sm font-semibold text-destructive-foreground shadow-soft transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="flex-1 min-h-[44px] rounded-full bg-destructive px-4 py-2.5 text-sm font-semibold text-destructive-foreground shadow-soft transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {deleting ? (
                   <><i className="fa-solid fa-spinner fa-spin mr-1.5" aria-hidden="true" />Suppression...</>
@@ -324,7 +324,7 @@ function ReservationsPanel() {
                 type="button"
                 onClick={() => setConfirmDeleteId(null)}
                 disabled={deleting}
-                className="flex-1 rounded-full border border-border px-4 py-2.5 text-sm transition-colors hover:bg-secondary"
+                className="flex-1 min-h-[44px] rounded-full border border-border px-4 py-2.5 text-sm transition-colors hover:bg-secondary"
               >
                 Annuler
               </button>
@@ -363,11 +363,11 @@ function ReservationsPanel() {
         return (
           <article
             key={r.id}
-            className="rounded-3xl border border-border bg-card p-5 shadow-soft md:flex md:items-center md:justify-between md:gap-6"
+            className="rounded-3xl border border-border bg-card p-5 shadow-soft md:flex md:items-center md:justify-between md:gap-6 w-full max-w-full min-w-0"
           >
-            <div className="space-y-1 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-display text-lg">
+            <div className="space-y-1 text-sm min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <p className="font-display text-lg break-words [overflow-wrap:anywhere] min-w-0">
                   {r.reference} · {r.villas?.name ?? "Villa supprimée"}
                 </p>
                 {r.status === "pending" && (
@@ -393,11 +393,11 @@ function ReservationsPanel() {
                     </span>
                   )}
               </div>
-              <p className="text-muted-foreground break-words">
+              <p className="text-muted-foreground break-words [overflow-wrap:anywhere] min-w-0">
                 {r.guest_name} · {r.guest_email} · {r.guest_phone}
                 {r.guest_address ? ` · ${r.guest_address}` : ""}
               </p>
-              <p className="text-muted-foreground">
+              <p className="text-muted-foreground break-words min-w-0">
                 Du {formatDateFr(r.check_in)} au {formatDateFr(r.check_out)} · {r.nights} nuits ·{" "}
                 Adultes : {r.guests}, enfants : {Number(r.children ?? 0)} (gratuits)
               </p>
@@ -409,12 +409,12 @@ function ReservationsPanel() {
                 const balance = computeBalance(r);
                 return (
                   <div className="mt-2 space-y-1 text-sm">
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-2">
                       <span className="font-medium">À régler maintenant</span>
                       <span>{formatEUR(balance.dueNow)}</span>
                     </div>
                     {balance.laterAmount > 0 && (
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-2">
                         <span className="font-medium">Solde restant</span>
                         <span>{formatEUR(balance.laterAmount)}</span>
                       </div>
@@ -423,7 +423,7 @@ function ReservationsPanel() {
                 );
               })()}
             </div>
-            <div className="mt-4 flex flex-col items-start gap-2 md:mt-0 md:items-end">
+            <div className="mt-4 flex flex-col items-start gap-2 md:mt-0 md:items-end min-w-0 max-w-full">
               <span
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${r.status === "pending"
                     ? "bg-amber-100 text-amber-900 border border-amber-300"
@@ -444,7 +444,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => setStatus(r.id, "accepted")}
-                      className="rounded-full bg-palm/15 px-4 py-2 text-xs font-semibold text-palm transition-colors hover:bg-palm hover:text-primary-foreground"
+                      className="min-h-[44px] rounded-full bg-palm/15 px-4 py-2 text-xs font-semibold text-palm transition-colors hover:bg-palm hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-check mr-1.5" aria-hidden="true" />
                       Valider la demande
@@ -452,7 +452,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => blockDatesHandler(r.id)}
-                      className="rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
+                      className="min-h-[44px] rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-calendar-xmark mr-1.5" aria-hidden="true" />
                       Bloquer ces dates
@@ -460,7 +460,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => setStatus(r.id, "unfulfilled")}
-                      className="rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                      className="min-h-[44px] rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
                     >
                       <i className="fa-solid fa-circle-xmark mr-1.5" aria-hidden="true" />
                       Marquer non aboutie
@@ -472,7 +472,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => setStatus(r.id, "confirmed")}
-                      className="rounded-full bg-palm/15 px-4 py-2 text-xs font-semibold text-palm transition-colors hover:bg-palm hover:text-primary-foreground"
+                      className="min-h-[44px] rounded-full bg-palm/15 px-4 py-2 text-xs font-semibold text-palm transition-colors hover:bg-palm hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-check mr-1.5" aria-hidden="true" />
                       Confirmer le virement reçu
@@ -480,7 +480,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => blockDatesHandler(r.id)}
-                      className="rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
+                      className="min-h-[44px] rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-calendar-xmark mr-1.5" aria-hidden="true" />
                       Bloquer ces dates
@@ -488,7 +488,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => setStatus(r.id, "unfulfilled")}
-                      className="rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                      className="min-h-[44px] rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
                     >
                       <i className="fa-solid fa-circle-xmark mr-1.5" aria-hidden="true" />
                       Marquer non aboutie
@@ -499,7 +499,7 @@ function ReservationsPanel() {
                   <button
                     type="button"
                     onClick={() => setStatus(r.id, "cancelled")}
-                    className="rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                    className="min-h-[44px] rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
                   >
                     Annuler
                   </button>
@@ -508,7 +508,7 @@ function ReservationsPanel() {
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(r.id)}
-                    className="rounded-full border border-destructive/40 bg-destructive/5 px-4 py-2 text-xs font-semibold text-destructive transition-all duration-200 hover:bg-destructive hover:text-destructive-foreground"
+                    className="min-h-[44px] rounded-full border border-destructive/40 bg-destructive/5 px-4 py-2 text-xs font-semibold text-destructive transition-all duration-200 hover:bg-destructive hover:text-destructive-foreground"
                   >
                     <i className="fa-solid fa-trash mr-1.5" aria-hidden="true" />
                     Supprimer
@@ -654,10 +654,10 @@ function VillasPanel() {
     }
   }
 
-  const field = "w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm";
+  const field = "w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 text-sm";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 w-full max-w-full min-w-0">
       {!editing && (
         <button
           type="button"
@@ -665,7 +665,7 @@ function VillasPanel() {
             setEditingId(null);
             setEditing({ ...EMPTY_VILLA });
           }}
-          className="gradient-lagoon rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft"
+          className="gradient-lagoon min-h-[44px] rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft"
         >
           <i className="fa-solid fa-plus mr-2" aria-hidden="true" />
           Ajouter une villa
@@ -673,30 +673,39 @@ function VillasPanel() {
       )}
 
       {editing && (
-        <div className="space-y-3 rounded-3xl border border-border bg-card p-6 shadow-soft">
+        <div className="space-y-3 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-soft w-full max-w-full min-w-0">
           <h2 className="font-display text-xl">
             {editingId ? "Modifier la villa" : "Nouvelle villa"}
           </h2>
-          <div className="grid gap-3 md:grid-cols-2">
-            <input
-              className={field}
-              placeholder="Nom de la villa"
-              value={editing.name}
-              onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-            />
-            <input
-              className={field}
-              placeholder="Commune (ex : Sainte-Anne)"
-              value={editing.location}
-              onChange={(e) => setEditing({ ...editing, location: e.target.value })}
-            />
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-w-0">
+            <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+              <span className="block font-medium">Nom de la villa</span>
+              <input
+                className={field}
+                placeholder="Nom de la villa"
+                value={editing.name}
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+              />
+            </label>
+            <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+              <span className="block font-medium">Commune</span>
+              <input
+                className={field}
+                placeholder="Commune (ex : Sainte-Anne)"
+                value={editing.location}
+                onChange={(e) => setEditing({ ...editing, location: e.target.value })}
+              />
+            </label>
           </div>
-          <textarea
-            className={`${field} min-h-28`}
-            placeholder="Description"
-            value={editing.description}
-            onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-          />
+          <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+            <span className="block font-medium">Description</span>
+            <textarea
+              className={`${field} min-h-28`}
+              placeholder="Description"
+              value={editing.description}
+              onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+            />
+          </label>
           <VillaPhotoUploader
             images={
               typeof editing.images === "string"
@@ -710,13 +719,16 @@ function VillasPanel() {
             }
             onChange={(newImages) => setEditing({ ...editing, images: newImages.join("\n") })}
           />
-          <input
-            className={field}
-            placeholder="Équipements séparés par des virgules (piscine, wifi, climatisation)"
-            value={editing.amenities}
-            onChange={(e) => setEditing({ ...editing, amenities: e.target.value })}
-          />
-          <div className="grid gap-3 md:grid-cols-3">
+          <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+            <span className="block font-medium">Équipements</span>
+            <input
+              className={field}
+              placeholder="Équipements séparés par des virgules (piscine, wifi, climatisation)"
+              value={editing.amenities}
+              onChange={(e) => setEditing({ ...editing, amenities: e.target.value })}
+            />
+          </label>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3 min-w-0">
             <label className="text-xs text-muted-foreground">
               Capacité maximale totale (adultes + enfants)
               <input
@@ -869,12 +881,12 @@ function VillasPanel() {
               Villa visible sur le site
             </label>
           </div>
-          <div className="flex gap-2 pt-2">
+          <div className="flex flex-wrap gap-2 pt-2">
             <button
               type="button"
               disabled={saving || !editing.name.trim()}
               onClick={save}
-              className="gradient-lagoon rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50"
+              className="gradient-lagoon min-h-[44px] rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft disabled:opacity-50"
             >
               {saving ? "Enregistrement..." : "Enregistrer"}
             </button>
@@ -884,7 +896,7 @@ function VillasPanel() {
                 setEditing(null);
                 setEditingId(null);
               }}
-              className="rounded-full border border-border px-6 py-3 text-sm"
+              className="min-h-[44px] rounded-full border border-border px-6 py-3 text-sm"
             >
               Annuler
             </button>
@@ -892,31 +904,31 @@ function VillasPanel() {
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-3 min-w-0">
         {villas.map((v) => (
           <article
             key={v.id}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card p-5 shadow-soft"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border bg-card p-5 shadow-soft w-full max-w-full min-w-0"
           >
-            <div>
-              <p className="font-display text-lg">{v.name}</p>
-              <p className="text-sm text-muted-foreground">
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-lg break-words [overflow-wrap:anywhere]">{v.name}</p>
+              <p className="text-sm text-muted-foreground break-words [overflow-wrap:anywhere]">
                 {v.location} · {formatEUR(computeVillaNightlyPrice(v))} / nuit (
                 {formatEUR(v.price_per_person)} / pers.) · {v.is_active ? "visible" : "masquée"}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => startEdit(v)}
-                className="rounded-full border border-border px-4 py-2 text-xs"
+                className="min-h-[44px] rounded-full border border-border px-4 py-2 text-xs"
               >
                 Modifier
               </button>
               <button
                 type="button"
                 onClick={() => remove(v.id)}
-                className="rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive"
+                className="min-h-[44px] rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive"
               >
                 Supprimer
               </button>
@@ -1026,12 +1038,12 @@ function BlockedDatesPanel() {
   if (!villas.length) return <p className="text-muted-foreground">Ajoutez d'abord une villa.</p>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4">
+    <div className="space-y-6 w-full max-w-full min-w-0">
+      <div className="flex flex-wrap items-center gap-4 min-w-0">
         <select
           value={selected}
           onChange={(e) => setVillaId(e.target.value)}
-          className="rounded-full border border-border bg-background px-4 py-3 text-sm font-semibold"
+          className="w-full sm:w-auto max-w-full min-h-[44px] rounded-full border border-border bg-background px-4 py-3 text-sm font-semibold"
         >
           {villas.map((v) => (
             <option key={v.id} value={v.id}>
@@ -1046,39 +1058,39 @@ function BlockedDatesPanel() {
       </p>
 
       {/* Formulaire manuel d'ajout de date à bloquer */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft">
-        <label className="text-xs font-semibold text-foreground">
-          Bloquer une date spécifique :
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4 shadow-soft min-w-0">
+        <label className="block w-full sm:w-auto space-y-1 text-xs font-semibold text-foreground min-w-0">
+          <span className="block">Bloquer une date spécifique :</span>
+          <input
+            type="date"
+            value={inputDate}
+            onChange={(e) => setInputDate(e.target.value)}
+            className="w-full sm:w-auto min-h-[44px] rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal"
+          />
         </label>
-        <input
-          type="date"
-          value={inputDate}
-          onChange={(e) => setInputDate(e.target.value)}
-          className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
-        />
         <button
           type="button"
           disabled={!inputDate}
           onClick={() => blockDate(inputDate)}
-          className="gradient-lagoon rounded-full px-5 py-2 text-xs font-semibold text-primary-foreground shadow-soft disabled:opacity-50"
+          className="gradient-lagoon min-h-[44px] w-full sm:w-auto rounded-full px-5 py-2 text-xs font-semibold text-primary-foreground shadow-soft disabled:opacity-50"
         >
           <i className="fa-solid fa-lock mr-1.5" aria-hidden="true" />
           Bloquer cette date
         </button>
       </div>
 
-      <div className="grid gap-8 md:grid-cols-2 items-start">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-2 items-start min-w-0">
         {/* Calendrier interactif */}
-        <div>
+        <div className="min-w-0 w-full">
           <h3 className="mb-3 font-display text-lg">Calendrier des disponibilités</h3>
           <AvailabilityCalendar unavailable={blockedIsoDates} onToggleDate={toggleDate} />
         </div>
 
         {/* Liste des dates bloquées avec bouton débloquer */}
-        <div className="rounded-3xl border border-border bg-card p-5 shadow-soft space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="rounded-3xl border border-border bg-card p-5 shadow-soft space-y-4 min-w-0 w-full">
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-3 min-w-0">
             <h3 className="font-display text-lg">Dates actuellement bloquées</h3>
-            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">
+            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground shrink-0">
               {blockedList.length} date{blockedList.length > 1 ? "s" : ""}
             </span>
           </div>
@@ -1094,7 +1106,7 @@ function BlockedDatesPanel() {
               {blockedList.map((item) => (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 px-3.5 py-2.5 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/30 px-3.5 py-2.5 text-sm min-w-0"
                 >
                   <span className="font-medium text-foreground">
                     <i className="fa-solid fa-calendar-day mr-2 text-primary" aria-hidden="true" />
@@ -1103,7 +1115,7 @@ function BlockedDatesPanel() {
                   <button
                     type="button"
                     onClick={() => unblockDate(item.id)}
-                    className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                    className="min-h-[44px] rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
                   >
                     <i className="fa-solid fa-lock-open mr-1" aria-hidden="true" />
                     Débloquer
@@ -1135,7 +1147,7 @@ function BankPanel() {
     iban: bank?.iban ?? "",
     bic: bank?.bic ?? "",
   };
-  const field = "w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm";
+  const field = "w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 text-sm";
 
   async function save() {
     const { error } = bank?.id
@@ -1150,36 +1162,48 @@ function BankPanel() {
   }
 
   return (
-    <div className="max-w-lg space-y-3 rounded-3xl border border-border bg-card p-6 shadow-soft">
+    <div className="w-full max-w-lg space-y-3 rounded-3xl border border-border bg-card p-6 shadow-soft min-w-0">
       <h2 className="font-display text-xl">Coordonnées pour les virements</h2>
-      <input
-        className={field}
-        placeholder="Titulaire du compte"
-        value={values.account_holder}
-        onChange={(e) => setForm({ ...values, account_holder: e.target.value })}
-      />
-      <input
-        className={field}
-        placeholder="Nom de la banque"
-        value={values.bank_name}
-        onChange={(e) => setForm({ ...values, bank_name: e.target.value })}
-      />
-      <input
-        className={field}
-        placeholder="IBAN"
-        value={values.iban}
-        onChange={(e) => setForm({ ...values, iban: e.target.value })}
-      />
-      <input
-        className={field}
-        placeholder="BIC"
-        value={values.bic}
-        onChange={(e) => setForm({ ...values, bic: e.target.value })}
-      />
+      <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+        <span className="block font-medium">Titulaire du compte</span>
+        <input
+          className={field}
+          placeholder="Titulaire du compte"
+          value={values.account_holder}
+          onChange={(e) => setForm({ ...values, account_holder: e.target.value })}
+        />
+      </label>
+      <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+        <span className="block font-medium">Nom de la banque</span>
+        <input
+          className={field}
+          placeholder="Nom de la banque"
+          value={values.bank_name}
+          onChange={(e) => setForm({ ...values, bank_name: e.target.value })}
+        />
+      </label>
+      <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+        <span className="block font-medium">IBAN</span>
+        <input
+          className={field}
+          placeholder="IBAN"
+          value={values.iban}
+          onChange={(e) => setForm({ ...values, iban: e.target.value })}
+        />
+      </label>
+      <label className="block space-y-1 text-xs text-muted-foreground min-w-0">
+        <span className="block font-medium">BIC</span>
+        <input
+          className={field}
+          placeholder="BIC"
+          value={values.bic}
+          onChange={(e) => setForm({ ...values, bic: e.target.value })}
+        />
+      </label>
       <button
         type="button"
         onClick={save}
-        className="gradient-lagoon rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft"
+        className="gradient-lagoon min-h-[44px] rounded-full px-6 py-3 text-sm font-semibold text-primary-foreground shadow-soft"
       >
         Enregistrer
       </button>
@@ -1240,41 +1264,41 @@ function RefundsPanel() {
         return (
           <article
             key={r.id}
-            className="rounded-3xl border border-border bg-card p-5 shadow-soft md:flex md:items-center md:justify-between md:gap-6"
+            className="rounded-3xl border border-border bg-card p-5 shadow-soft md:flex md:items-center md:justify-between md:gap-6 w-full max-w-full min-w-0"
           >
-            <div className="space-y-1 text-sm">
-              <p className="font-display text-lg">
+            <div className="space-y-1 text-sm min-w-0 flex-1">
+              <p className="font-display text-lg break-words [overflow-wrap:anywhere] min-w-0">
                 {r.reference} · {r.villas?.name ?? "Villa supprimée"}
               </p>
-              <p className="text-muted-foreground">
+              <p className="text-muted-foreground break-words [overflow-wrap:anywhere] min-w-0">
                 {r.guest_name} · {r.guest_email}
               </p>
-              <p className="text-muted-foreground">
+              <p className="text-muted-foreground break-words min-w-0">
                 Du {formatDateFr(r.check_in)} au {formatDateFr(r.check_out)} · déjà réglé{" "}
                 {formatEUR(Number(r.amount_paid))}
               </p>
-              <p className="text-muted-foreground">
+              <p className="text-muted-foreground break-words [overflow-wrap:anywhere] min-w-0">
                 Titulaire {r.refund_holder ?? "—"} · IBAN {r.refund_iban ?? "—"} · BIC{" "}
                 {r.refund_bic ?? "—"}
               </p>
             </div>
-            <div className="mt-4 flex flex-col items-start gap-2 md:mt-0 md:items-end">
+            <div className="mt-4 flex flex-col items-start gap-2 md:mt-0 md:items-end min-w-0">
               <span className="rounded-full bg-secondary px-3 py-1 text-xs">
                 {STATUS_LABELS[r.status] ?? r.status}
               </span>
               {r.status === "refund_pending" && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => decide(r.id, "refunded")}
-                    className="rounded-full bg-palm/10 px-4 py-2 text-xs font-semibold text-palm"
+                    className="min-h-[44px] rounded-full bg-palm/10 px-4 py-2 text-xs font-semibold text-palm"
                   >
                     Accepter
                   </button>
                   <button
                     type="button"
                     onClick={() => decide(r.id, "refund_rejected")}
-                    className="rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive"
+                    className="min-h-[44px] rounded-full bg-destructive/10 px-4 py-2 text-xs font-semibold text-destructive"
                   >
                     Rejeter
                   </button>
