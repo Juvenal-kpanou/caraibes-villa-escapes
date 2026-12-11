@@ -79,9 +79,9 @@ export function SiteLayout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1 w-full max-w-full min-w-0">{children}</main>
+      <main className="flex-1 w-full max-w-full min-w-0 pb-24">{children}</main>
 
-      <footer className="mt-20 border-t border-border bg-sand text-sand-foreground w-full max-w-full min-w-0 pb-[env(safe-area-inset-bottom)]">
+      <footer className="mt-20 border-t border-border bg-sand text-sand-foreground w-full max-w-full min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-12 sm:grid-cols-2 lg:grid-cols-4 min-w-0">
           <div className="min-w-0">
             <p className="font-display text-xl">{SITE_NAME}</p>

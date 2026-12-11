@@ -68,6 +68,14 @@ export const Route = createFileRoute("/villas/$villaId")({
   component: VillaDetailPage,
 });
 
+function isValidInternationalPhone(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 30) return false;
+  if (!/^\+?[0-9\s.\-()]+$/.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15;
+}
+
 function VillaDetailPage() {
   const { villaId } = Route.useParams();
   const { data: villa } = useSuspenseQuery(villaQuery(villaId));
@@ -136,6 +144,8 @@ function VillaDetailPage() {
   const [reference, setReference] = useState<string | null>(null);
   const [voucher, setVoucher] = useState<VoucherReservation | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const phoneInvalid = phoneTouched && !isValidInternationalPhone(form.phone);
 
   async function handleCopyReference() {
     if (!reference) return;
@@ -653,8 +663,11 @@ function VillaDetailPage() {
                         toast.error("Veuillez indiquer une adresse e-mail valide.");
                         return;
                       }
-                      if (!form.phone.trim() || form.phone.trim().length < 6) {
-                        toast.error("Veuillez indiquer un numéro de téléphone valide.");
+                      if (!isValidInternationalPhone(form.phone)) {
+                        setPhoneTouched(true);
+                        toast.error(
+                          "Entrez un numéro valide au format international, ex. +590 690 12 34 56",
+                        );
                         return;
                       }
                       if (!form.address.trim()) {
@@ -840,14 +853,25 @@ function VillaDetailPage() {
                         <input
                           required
                           type="tel"
+                          inputMode="tel"
                           placeholder="+590 690 12 34 56"
                           value={form.phone}
                           onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                          className="w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary"
+                          onBlur={() => setPhoneTouched(true)}
+                          aria-invalid={phoneInvalid}
+                          className={`w-full min-h-[44px] rounded-2xl border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary ${
+                            phoneInvalid ? "border-destructive" : "border-border"
+                          }`}
                         />
-                        <span className="block text-xs text-muted-foreground">
-                          Format international, ex. +590 690 12 34 56
-                        </span>
+                        {phoneInvalid ? (
+                          <span className="block text-xs font-medium text-destructive">
+                            Entrez un numéro valide au format international, ex. +590 690 12 34 56
+                          </span>
+                        ) : (
+                          <span className="block text-xs text-muted-foreground">
+                            Format international, ex. +590 690 12 34 56
+                          </span>
+                        )}
                       </label>
                       <label className="block space-y-1.5 text-sm min-w-0">
                         <span className="block text-xs font-medium text-muted-foreground">

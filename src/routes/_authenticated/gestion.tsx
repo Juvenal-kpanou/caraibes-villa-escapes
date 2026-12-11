@@ -452,7 +452,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => blockDatesHandler(r.id)}
-                      className="min-h-[44px] rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
+                      className="min-h-[44px] rounded-full border border-border bg-secondary px-4 py-2 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-calendar-xmark mr-1.5" aria-hidden="true" />
                       Bloquer ces dates
@@ -480,7 +480,7 @@ function ReservationsPanel() {
                     <button
                       type="button"
                       onClick={() => blockDatesHandler(r.id)}
-                      className="min-h-[44px] rounded-full bg-secondary/15 px-4 py-2 text-xs font-semibold text-secondary transition-colors hover:bg-secondary hover:text-primary-foreground"
+                      className="min-h-[44px] rounded-full border border-border bg-secondary px-4 py-2 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
                     >
                       <i className="fa-solid fa-calendar-xmark mr-1.5" aria-hidden="true" />
                       Bloquer ces dates

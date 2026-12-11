@@ -11,11 +11,29 @@ const paymentOptionSchema = z.enum([
   "partial_no_deposit",
 ]);
 
+const PHONE_ERROR_MESSAGE =
+  "Entrez un numéro valide au format international, ex. +590 690 12 34 56";
+
+const guestPhoneSchema = z
+  .string()
+  .trim()
+  .max(30, PHONE_ERROR_MESSAGE)
+  .refine((val) => /^\+?[0-9\s.\-()]+$/.test(val), {
+    message: PHONE_ERROR_MESSAGE,
+  })
+  .refine(
+    (val) => {
+      const digits = val.replace(/\D/g, "");
+      return digits.length >= 8 && digits.length <= 15;
+    },
+    { message: PHONE_ERROR_MESSAGE },
+  );
+
 const createSchema = z.object({
   villaId: z.string().uuid(),
   guestName: z.string().trim().min(2).max(120),
   guestEmail: z.string().trim().email().max(255),
-  guestPhone: z.string().trim().min(6).max(30),
+  guestPhone: guestPhoneSchema,
   guestAddress: z.string().trim().max(255).optional().or(z.literal("")),
   guests: z.number().int().min(1).max(40),
   children: z.number().int().min(0).max(40).default(0),

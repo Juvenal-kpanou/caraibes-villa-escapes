@@ -8,6 +8,7 @@ import {
   WHATSAPP_LINK,
   computeBalance,
   computeBreakdown,
+  isPartial,
   paymentOptionLabel,
   requiresDeposit,
 } from "@/lib/site";
@@ -79,6 +80,27 @@ function getBreakdown(r: VoucherReservation) {
     surchargedPricePerPerson: Math.round(p * 1.15 * 100) / 100,
     hasSurcharge,
   };
+}
+
+function formatPaymentBreakdownText(
+  paymentOption: string,
+  dueNow: number,
+  caution: number,
+): string {
+  const hasDeposit = requiresDeposit(paymentOption);
+  const stayPart = hasDeposit
+    ? Math.max(0, Math.round((dueNow - caution) * 100) / 100)
+    : dueNow;
+  const label = paymentOptionLabel(paymentOption);
+
+  if (isPartial(paymentOption)) {
+    return hasDeposit
+      ? `${label} (acompte de ${formatEUR(stayPart)} + caution de ${formatEUR(caution)})`
+      : `${label} (acompte de ${formatEUR(stayPart)})`;
+  }
+  return hasDeposit
+    ? `${label} (règlement total de ${formatEUR(stayPart)} + caution de ${formatEUR(caution)})`
+    : `${label} (règlement total de ${formatEUR(stayPart)})`;
 }
 
 // ─── Composant ─────────────────────────────────────────────────────────────
@@ -245,8 +267,7 @@ export function ReservationVoucher({
               À régler maintenant : {formatEUR(dueNow)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {paymentOptionLabel(reservation.payment_option)}
-              {hasDeposit ? ` (acompte ou total séjour + caution ${formatEUR(caution)})` : ""}
+              {formatPaymentBreakdownText(reservation.payment_option, dueNow, caution)}
             </p>
           </div>
 
@@ -641,7 +662,7 @@ export function downloadReservationVoucher(
 
         <div class="box primary">
           <p class="strong">À régler maintenant : ${escapeHtml(formatEUR(balance.dueNow))}</p>
-          <p class="muted">${escapeHtml(paymentOptionLabel(reservation.payment_option))}${hasDeposit ? ` (séjour ou acompte + caution ${escapeHtml(formatEUR(caution))})` : ""}</p>
+          <p class="muted">${escapeHtml(formatPaymentBreakdownText(reservation.payment_option, balance.dueNow, caution))}</p>
         </div>
 
         ${balanceBlock}
