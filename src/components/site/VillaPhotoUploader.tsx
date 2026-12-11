@@ -7,34 +7,130 @@ export type VillaPhotoUploaderProps = {
   onChange: (images: string[]) => void;
 };
 
-async function compressImageFile(file: File): Promise<string> {
-  return new Promise((resolve) => {
+const MAX_IMAGE_SIDE = 1600;
+const SKIP_REPROCESS_MAX_BYTES = 300 * 1024;
+const OUTPUT_QUALITY = 0.82;
+const UNSUPPORTED_IMAGE_MESSAGE =
+  "Format d'image non pris en charge. Utilisez une photo JPG ou PNG.";
+const DATA_URL_REJECTED_MESSAGE =
+  "Les images encodées (data:) ne sont pas acceptées. Utilisez le bouton Ajouter des photos.";
+
+type DecodedImage = {
+  width: number;
+  height: number;
+  draw: (ctx: CanvasRenderingContext2D, targetWidth: number, targetHeight: number) => void;
+  cleanup: () => void;
+};
+
+async function decodeImageFile(file: File): Promise<DecodedImage> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      if (bitmap.width > 0 && bitmap.height > 0) {
+        return {
+          width: bitmap.width,
+          height: bitmap.height,
+          draw: (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h),
+          cleanup: () => bitmap.close(),
+        };
+      }
+      bitmap.close();
+    } catch {
+      // Repli sur HTMLImageElement si createImageBitmap ou imageOrientation échoue
+    }
+  }
+
+  return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      URL.revokeObjectURL(url);
-      const canvas = document.createElement("canvas");
-      const MAX_WIDTH = 1200;
-      let width = img.width;
-      let height = img.height;
-      if (width > MAX_WIDTH) {
-        height = Math.round((height * MAX_WIDTH) / width);
-        width = MAX_WIDTH;
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (w <= 0 || h <= 0) {
+        URL.revokeObjectURL(url);
+        reject(new Error(UNSUPPORTED_IMAGE_MESSAGE));
+        return;
       }
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      ctx?.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL("image/webp", 0.75));
+      resolve({
+        width: w,
+        height: h,
+        draw: (ctx, targetW, targetH) => ctx.drawImage(img, 0, 0, targetW, targetH),
+        cleanup: () => URL.revokeObjectURL(url),
+      });
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.readAsDataURL(file);
+      reject(new Error(UNSUPPORTED_IMAGE_MESSAGE));
     };
     img.src = url;
   });
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number,
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+async function compressImageFile(file: File): Promise<File> {
+  let decoded: DecodedImage;
+  try {
+    decoded = await decodeImageFile(file);
+  } catch {
+    throw new Error(UNSUPPORTED_IMAGE_MESSAGE);
+  }
+
+  try {
+    const longestSide = Math.max(decoded.width, decoded.height);
+
+    // Déjà petite (moins de 300 Ko et 1600 px maximum) : ne pas retraiter
+    if (file.size < SKIP_REPROCESS_MAX_BYTES && longestSide <= MAX_IMAGE_SIDE) {
+      return file;
+    }
+
+    let targetWidth = decoded.width;
+    let targetHeight = decoded.height;
+    if (longestSide > MAX_IMAGE_SIDE) {
+      const ratio = MAX_IMAGE_SIDE / longestSide;
+      targetWidth = Math.max(1, Math.round(decoded.width * ratio));
+      targetHeight = Math.max(1, Math.round(decoded.height * ratio));
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error(UNSUPPORTED_IMAGE_MESSAGE);
+    }
+
+    decoded.draw(ctx, targetWidth, targetHeight);
+
+    const webpBlob = await canvasToBlob(canvas, "image/webp", OUTPUT_QUALITY);
+    let outputBlob: Blob | null =
+      webpBlob && webpBlob.type === "image/webp" ? webpBlob : null;
+
+    if (!outputBlob) {
+      const jpegBlob = await canvasToBlob(canvas, "image/jpeg", OUTPUT_QUALITY);
+      if (jpegBlob && jpegBlob.type === "image/jpeg") {
+        outputBlob = jpegBlob;
+      }
+    }
+
+    if (!outputBlob) {
+      throw new Error(UNSUPPORTED_IMAGE_MESSAGE);
+    }
+
+    const ext = outputBlob.type === "image/webp" ? "webp" : "jpg";
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "photo";
+    return new File([outputBlob], `${baseName}.${ext}`, { type: outputBlob.type });
+  } finally {
+    decoded.cleanup();
+  }
 }
 
 export function VillaPhotoUploader({ images, onChange }: VillaPhotoUploaderProps) {
@@ -42,6 +138,10 @@ export function VillaPhotoUploader({ images, onChange }: VillaPhotoUploaderProps
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
   const [showManualTextarea, setShowManualTextarea] = useState(false);
+  const [manualDataWarning, setManualDataWarning] = useState(false);
+  const legacyDataImagesCount = images.filter((url) =>
+    url.trim().toLowerCase().startsWith("data:"),
+  ).length;
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -58,29 +158,45 @@ export function VillaPhotoUploader({ images, onChange }: VillaPhotoUploaderProps
       setProgress({ current: currentIndex, total: files.length });
 
       try {
-        const ext = file.name.split(".").pop() || "jpg";
+        const preparedFile = await compressImageFile(file);
+        const ext = preparedFile.name.split(".").pop() || "jpg";
         const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const filePath = `villas/${fileName}`;
 
-        // Tentative d'upload sur Supabase Storage (bucket "villa-images")
+        const uploadOptions = preparedFile.type
+          ? { cacheControl: "3600", upsert: true, contentType: preparedFile.type }
+          : { cacheControl: "3600", upsert: true };
+
+        // Envoi obligatoire vers Supabase Storage (bucket "villa-images")
         const { data, error } = await supabase.storage
           .from("villa-images")
-          .upload(filePath, file, { cacheControl: "3600", upsert: true });
+          .upload(filePath, preparedFile, uploadOptions);
 
-        if (!error && data) {
-          const { data: pubData } = supabase.storage.from("villa-images").getPublicUrl(filePath);
-          if (pubData?.publicUrl) {
-            newUrls.push(pubData.publicUrl);
-            continue;
-          }
+        if (error || !data) {
+          console.error("Erreur d'upload vers Supabase Storage:", error);
+          toast.error(
+            `Impossible d'enregistrer la photo ${file.name}. Vérifiez votre connexion et réessayez.`,
+          );
+          continue;
         }
 
-        // Si le bucket n'existe pas encore ou retourne une erreur, compresser en WebP 1200px max
-        const dataUrl = await compressImageFile(file);
-        newUrls.push(dataUrl);
+        const { data: pubData } = supabase.storage.from("villa-images").getPublicUrl(filePath);
+        if (!pubData?.publicUrl) {
+          console.error("URL publique introuvable après upload Supabase Storage:", filePath);
+          toast.error(
+            `Impossible d'enregistrer la photo ${file.name}. Vérifiez votre connexion et réessayez.`,
+          );
+          continue;
+        }
+
+        newUrls.push(pubData.publicUrl);
       } catch (err) {
         console.error("Erreur lors de l'upload du fichier:", err);
-        toast.error(`Impossible de charger la photo ${file.name}`);
+        const message =
+          err instanceof Error && err.message === UNSUPPORTED_IMAGE_MESSAGE
+            ? UNSUPPORTED_IMAGE_MESSAGE
+            : `Impossible d'enregistrer la photo ${file.name}. Vérifiez votre connexion et réessayez.`;
+        toast.error(message);
       }
     }
 
@@ -122,24 +238,29 @@ export function VillaPhotoUploader({ images, onChange }: VillaPhotoUploaderProps
             Sélectionnez une ou plusieurs photos depuis votre galerie photo (mobile ou ordinateur).
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="gradient-lagoon rounded-full px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 disabled:opacity-50"
-          >
-            <i className="fa-solid fa-camera mr-2" aria-hidden="true" />
-            {uploading ? "Envoi en cours..." : "Ajouter des photos"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowManualTextarea(!showManualTextarea)}
-            className="rounded-full border border-border bg-background px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            <i className="fa-solid fa-link mr-1.5" aria-hidden="true" />
-            {showManualTextarea ? "Masquer les URL" : "URL manuels"}
-          </button>
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="gradient-lagoon rounded-full px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-soft transition-all duration-300 hover:brightness-110 disabled:opacity-50"
+            >
+              <i className="fa-solid fa-camera mr-2" aria-hidden="true" />
+              {uploading ? "Envoi en cours..." : "Ajouter des photos"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowManualTextarea(!showManualTextarea)}
+              className="rounded-full border border-border bg-background px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              <i className="fa-solid fa-link mr-1.5" aria-hidden="true" />
+              {showManualTextarea ? "Masquer les URL" : "URL manuels"}
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Les photos sont réduites automatiquement (1600 px maximum) pour que le site reste rapide.
+          </p>
         </div>
       </div>
 
@@ -176,6 +297,12 @@ export function VillaPhotoUploader({ images, onChange }: VillaPhotoUploaderProps
       {/* Zone d'aperçu des miniatures avec boutons d'action */}
       {images.length > 0 ? (
         <div className="space-y-2">
+          {legacyDataImagesCount > 0 && (
+            <p className="rounded-2xl border border-amber-400/50 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+              <i className="fa-solid fa-triangle-exclamation mr-1.5" aria-hidden="true" />
+              {legacyDataImagesCount} photo(s) sont dans un ancien format trop lourd. Supprimez-les puis ajoutez-les de nouveau avec le bouton Ajouter des photos.
+            </p>
+          )}
           <p className="text-xs font-medium text-muted-foreground">
             {images.length} photo{images.length > 1 ? "s" : ""} sélectionnée
             {images.length > 1 ? "s" : ""} (la 1ère photo sera la photo de couverture) :
@@ -186,7 +313,13 @@ export function VillaPhotoUploader({ images, onChange }: VillaPhotoUploaderProps
                 key={`${url.slice(0, 30)}-${index}`}
                 className="group relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted shadow-soft transition-all duration-200 hover:border-primary/50"
               >
-                <img src={url} alt={`Photo ${index + 1}`} className="size-full object-cover" />
+                <img
+                  src={url}
+                  alt={`Photo ${index + 1}`}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover"
+                />
 
                 {index === 0 && (
                   <span className="absolute left-2 top-2 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-semibold text-primary-foreground shadow">
@@ -244,15 +377,25 @@ export function VillaPhotoUploader({ images, onChange }: VillaPhotoUploaderProps
             className={`${field} min-h-24 font-mono text-xs`}
             placeholder="https://images.unsplash.com/..."
             value={images.join("\n")}
-            onChange={(e) =>
-              onChange(
-                e.target.value
-                  .split("\n")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              )
-            }
+            onChange={(e) => {
+              const lines = e.target.value
+                .split("\n")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const hasDataUrl = lines.some((line) => line.toLowerCase().startsWith("data:"));
+              const filteredLines = lines.filter(
+                (line) => !line.toLowerCase().startsWith("data:"),
+              );
+              setManualDataWarning(hasDataUrl);
+              if (hasDataUrl) {
+                toast.error(DATA_URL_REJECTED_MESSAGE);
+              }
+              onChange(filteredLines);
+            }}
           />
+          {manualDataWarning && (
+            <p className="text-xs font-medium text-destructive">{DATA_URL_REJECTED_MESSAGE}</p>
+          )}
         </div>
       )}
     </div>

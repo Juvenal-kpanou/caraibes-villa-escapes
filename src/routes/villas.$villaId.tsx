@@ -255,6 +255,7 @@ function VillaDetailPage() {
                         alt={`Villa ${villa.name} à ${villa.location} — photo ${i + 1}`}
                         loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
+                        fetchPriority={i === 0 ? "high" : "auto"}
                         className="size-full object-cover"
                         width={1200}
                         height={750}
