@@ -3,19 +3,20 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { supabase } from "@/integrations/supabase/client";
+import { SITE_NAME } from "@/lib/site";
 
 export const Route = createFileRoute("/admin-connexion")({
   head: () => ({
     meta: [
-      { title: "Espace gestionnaire — Antilla Stay" },
+      { title: `Espace gestionnaire — ${SITE_NAME}` },
       {
         name: "description",
-        content: "Connexion sécurisée à l'espace gestionnaire de Antilla Stay.",
+        content: `Connexion sécurisée à l'espace gestionnaire de ${SITE_NAME}.`,
       },
-      { property: "og:title", content: "Espace gestionnaire — Antilla Stay" },
+      { property: "og:title", content: `Espace gestionnaire — ${SITE_NAME}` },
       {
         property: "og:description",
-        content: "Connexion sécurisée à l'espace gestionnaire de Antilla Stay.",
+        content: `Connexion sécurisée à l'espace gestionnaire de ${SITE_NAME}.`,
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -3,17 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Reveal } from "@/components/site/Reveal";
 import { bankSettingsQuery } from "@/lib/villas";
+import { REFERENCE_PREFIX, SITE_NAME } from "@/lib/site";
 
 export const Route = createFileRoute("/comment-ca-marche")({
   head: () => ({
     meta: [
-      { title: "Comment réserver votre villa — Antilla Stay" },
+      { title: `Comment réserver votre villa — ${SITE_NAME}` },
       {
         name: "description",
         content:
           "Réservation en 5 étapes : choix de la villa, dates, demande, virement bancaire et confirmation par notre équipe.",
       },
-      { property: "og:title", content: "Comment réserver votre villa — Antilla Stay" },
+      { property: "og:title", content: `Comment réserver votre villa — ${SITE_NAME}` },
       {
         property: "og:description",
         content: "Le déroulé complet d'une réservation payée par virement bancaire.",
@@ -39,7 +40,7 @@ const STEPS = [
   {
     icon: "fa-solid fa-paper-plane",
     title: "3. Envoyez votre demande",
-    text: "Renseignez vos coordonnées, le nombre d'adultes et le nombre d'enfants. Les enfants sont gratuits (tout en comptant dans la capacité maximale), et les adultes au-delà du nombre d'adultes au tarif normal de la villa paient +15 %. Votre demande est enregistrée avec une référence unique au format ANT-XXXXXXXXXX.",
+    text: `Renseignez vos coordonnées, le nombre d'adultes et le nombre d'enfants. Les enfants sont gratuits (tout en comptant dans la capacité maximale), et les adultes au-delà du nombre d'adultes au tarif normal de la villa paient +15 %. Votre demande est enregistrée avec une référence unique au format ${REFERENCE_PREFIX}-XXXXXXXXXX.`,
   },
   {
     icon: "fa-solid fa-building-columns",
@@ -68,7 +69,7 @@ const FAQ = [
   },
   {
     q: "Comment suivre mon dossier ?",
-    a: "Depuis la page Ma réservation, saisissez votre référence ANT-XXXXXXXXXX pour consulter le statut, le montant et les coordonnées bancaires.",
+    a: `Depuis la page Ma réservation, saisissez votre référence ${REFERENCE_PREFIX}-XXXXXXXXXX pour consulter le statut, le montant et les coordonnées bancaires.`,
   },
   {
     q: "Une caution est-elle demandée ?",

@@ -13,6 +13,8 @@ import type { VoucherReservation } from "@/components/site/ReservationVoucher";
 import {
   BALANCE_NOTICE,
   CAUTION_NOTICE,
+  REFERENCE_PREFIX,
+  SITE_NAME,
   WHATSAPP_DISPLAY,
   WHATSAPP_LINK,
   computeBalance,
@@ -25,13 +27,13 @@ import { STATUS_LABELS, formatDateFr, formatEUR } from "@/lib/villas";
 export const Route = createFileRoute("/ma-reservation")({
   head: () => ({
     meta: [
-      { title: "Suivre ma réservation — Antilla Stay" },
+      { title: `Suivre ma réservation — ${SITE_NAME}` },
       {
         name: "description",
         content:
-          "Saisissez votre référence ANT-XXXXXXXXXX pour consulter le statut de votre séjour, le montant à régler et nos coordonnées bancaires.",
+          `Saisissez votre référence ${REFERENCE_PREFIX}-XXXXXXXXXX pour consulter le statut de votre séjour, le montant à régler et nos coordonnées bancaires.`,
       },
-      { property: "og:title", content: "Suivre ma réservation — Antilla Stay" },
+      { property: "og:title", content: `Suivre ma réservation — ${SITE_NAME}` },
       {
         property: "og:description",
         content: "Consultez votre dossier de réservation avec votre référence.",
@@ -305,7 +307,7 @@ function MyReservationPage() {
             </p>
             <h1 className="mt-2 font-display text-4xl md:text-5xl">Suivre ma réservation</h1>
             <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-              Saisissez la référence reçue lors de votre demande (format ANT-XXXXXXXXXX) et l'adresse
+              Saisissez la référence reçue lors de votre demande (format {REFERENCE_PREFIX}-XXXXXXXXXX) et l'adresse
               e-mail renseignée lors de votre réservation pour retrouver votre dossier.
             </p>
           </Reveal>
@@ -333,7 +335,7 @@ function MyReservationPage() {
                   type="text"
                   value={reference}
                   onChange={(e) => setReference(e.target.value.toUpperCase())}
-                  placeholder="ANT-XXXXXXXXXX"
+                  placeholder={`${REFERENCE_PREFIX}-XXXXXXXXXX`}
                   required
                   className="w-full min-h-[44px] rounded-2xl border border-border bg-background px-4 py-3 tracking-[0.08em] outline-none transition focus:border-primary"
                 />

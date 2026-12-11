@@ -5,19 +5,19 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { Reveal } from "@/components/site/Reveal";
 import { VillaCard } from "@/components/site/VillaCard";
 import { formatEUR, villasQuery } from "@/lib/villas";
-import { computeVillaNightlyPrice } from "@/lib/site";
+import { SITE_NAME, computeVillaNightlyPrice } from "@/lib/site";
 
 export const Route = createFileRoute("/villas/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(villasQuery()),
   head: () => ({
     meta: [
-      { title: "Nos villas en Guadeloupe — Antilla Stay" },
+      { title: `Nos villas en Guadeloupe — ${SITE_NAME}` },
       {
         name: "description",
         content:
           "Parcourez notre catalogue de villas avec piscine en Guadeloupe : Sainte-Anne, Le Gosier, Saint-François, Deshaies et plus.",
       },
-      { property: "og:title", content: "Nos villas en Guadeloupe — Antilla Stay" },
+      { property: "og:title", content: `Nos villas en Guadeloupe — ${SITE_NAME}` },
       {
         property: "og:description",
         content: "Villas avec piscine en Guadeloupe : capacité, tarifs et disponibilités.",

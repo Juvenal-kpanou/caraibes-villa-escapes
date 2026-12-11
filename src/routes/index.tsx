@@ -4,7 +4,7 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { VillaCard } from "@/components/site/VillaCard";
 import { Reveal } from "@/components/site/Reveal";
 import { villasQuery, formatEUR } from "@/lib/villas";
-import { computeVillaNightlyPrice } from "@/lib/site";
+import { SITE_NAME, computeVillaNightlyPrice } from "@/lib/site";
 
 export const Route = createFileRoute("/")({
   loader: async ({ context }) => {
@@ -12,13 +12,13 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Antilla Stay — Locations de villas en Guadeloupe" },
+      { title: `${SITE_NAME} — Locations de villas en Guadeloupe` },
       {
         name: "description",
         content:
           "Louez une villa de vacances en Guadeloupe : piscine, vue mer, réservation simple par virement bancaire.",
       },
-      { property: "og:title", content: "Antilla Stay — Locations de villas en Guadeloupe" },
+      { property: "og:title", content: `${SITE_NAME} — Locations de villas en Guadeloupe` },
       {
         property: "og:description",
         content:

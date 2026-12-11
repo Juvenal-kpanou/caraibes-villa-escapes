@@ -16,6 +16,7 @@ import {
   BALANCE_NOTICE,
   PAYMENT_OPTIONS,
   SCHEDULE_LABEL,
+  SITE_NAME,
   WHATSAPP_DISPLAY,
   WHATSAPP_LINK,
   computeBalance,
@@ -43,8 +44,8 @@ export const Route = createFileRoute("/villas/$villaId")({
   head: ({ loaderData }) => {
     const villa = loaderData ?? null;
     const title = villa
-      ? `${villa.name}, ${villa.location} — Antilla Stay`
-      : "Villa introuvable — Antilla Stay";
+      ? `${villa.name}, ${villa.location} — ${SITE_NAME}`
+      : `Villa introuvable — ${SITE_NAME}`;
     const nightlyPrice = villa ? computeVillaNightlyPrice(villa) : 0;
     const description = villa
       ? `${villa.name} à ${villa.location} : ${villa.bedrooms} chambres, jusqu'à ${villa.capacity} personnes, à partir de ${formatEUR(nightlyPrice)} la nuit (${villa.price_per_person} € / pers. / nuit).`
@@ -859,9 +860,8 @@ function VillaDetailPage() {
                           onChange={(e) => setForm({ ...form, phone: e.target.value })}
                           onBlur={() => setPhoneTouched(true)}
                           aria-invalid={phoneInvalid}
-                          className={`w-full min-h-[44px] rounded-2xl border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary ${
-                            phoneInvalid ? "border-destructive" : "border-border"
-                          }`}
+                          className={`w-full min-h-[44px] rounded-2xl border bg-background px-4 py-2.5 text-sm outline-none transition focus:border-primary ${phoneInvalid ? "border-destructive" : "border-border"
+                            }`}
                         />
                         {phoneInvalid ? (
                           <span className="block text-xs font-medium text-destructive">

@@ -1,4 +1,5 @@
 export const SITE_NAME = "Antilla Stay";
+export const REFERENCE_PREFIX = "ANT";
 export const SITE_TAGLINE = "Guadeloupe";
 export const CONTACT_EMAIL = "villaguadeloupe14@gmail.com";
 /** Numéro au format international sans espaces ni le 0 initial pour wa.me */

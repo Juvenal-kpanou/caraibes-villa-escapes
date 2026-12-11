@@ -17,7 +17,7 @@ import {
   villasQuery,
   type Villa,
 } from "@/lib/villas";
-import { computeTotal, computeVillaNightlyPrice, getVillaStandardCapacity, computeBalance } from "@/lib/site";
+import { SITE_NAME, computeTotal, computeVillaNightlyPrice, getVillaStandardCapacity, computeBalance } from "@/lib/site";
 
 export const Route = createFileRoute("/_authenticated/gestion")({
   ssr: false,
@@ -44,13 +44,13 @@ export const Route = createFileRoute("/_authenticated/gestion")({
   },
   head: () => ({
     meta: [
-      { title: "Gestion — Antilla Stay" },
+      { title: `Gestion — ${SITE_NAME}` },
       {
         name: "description",
         content: "Tableau de bord gestionnaire : villas, disponibilités et réservations.",
       },
-      { property: "og:title", content: "Gestion — Antilla Stay" },
-      { property: "og:description", content: "Tableau de bord gestionnaire Antilla Stay." },
+      { property: "og:title", content: `Gestion — ${SITE_NAME}` },
+      { property: "og:description", content: `Tableau de bord gestionnaire ${SITE_NAME}.` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -120,8 +120,8 @@ function GestionPage() {
               type="button"
               onClick={() => setTab(t.key)}
               className={`min-h-[44px] rounded-full px-5 py-2.5 text-sm transition-all ${tab === t.key
-                  ? "gradient-lagoon font-semibold text-primary-foreground shadow-soft"
-                  : "border border-border hover:bg-secondary"
+                ? "gradient-lagoon font-semibold text-primary-foreground shadow-soft"
+                : "border border-border hover:bg-secondary"
                 }`}
             >
               <i className={`${t.icon} mr-2`} aria-hidden="true" />
@@ -426,14 +426,14 @@ function ReservationsPanel() {
             <div className="mt-4 flex flex-col items-start gap-2 md:mt-0 md:items-end min-w-0 max-w-full">
               <span
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${r.status === "pending"
-                    ? "bg-amber-100 text-amber-900 border border-amber-300"
-                    : r.status === "confirmed"
-                      ? "bg-palm/15 text-palm"
-                      : r.status === "unfulfilled" || r.status === "cancelled"
-                        ? "bg-destructive/10 text-destructive"
-                        : r.status === "expired"
-                          ? "bg-muted text-muted-foreground"
-                          : "bg-secondary text-secondary-foreground"
+                  ? "bg-amber-100 text-amber-900 border border-amber-300"
+                  : r.status === "confirmed"
+                    ? "bg-palm/15 text-palm"
+                    : r.status === "unfulfilled" || r.status === "cancelled"
+                      ? "bg-destructive/10 text-destructive"
+                      : r.status === "expired"
+                        ? "bg-muted text-muted-foreground"
+                        : "bg-secondary text-secondary-foreground"
                   }`}
               >
                 {STATUS_LABELS[r.status] ?? r.status}

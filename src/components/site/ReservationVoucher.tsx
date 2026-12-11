@@ -398,7 +398,7 @@ export function ReservationVoucher({
           </div>
         </div>
         <div className="text-right min-w-0">
-          <p className="font-signature text-3xl sm:text-4xl leading-none text-foreground">Antilla Stay</p>
+          <p className="font-signature text-3xl sm:text-4xl leading-none text-foreground">{SITE_NAME}</p>
           <p className="mt-1 text-xs text-muted-foreground">Signature du gestionnaire</p>
         </div>
       </div>
@@ -459,13 +459,12 @@ export function downloadReservationVoucher(
       ? `
         <div class="box warn">
           <p class="strong">Solde restant à régler : ${escapeHtml(formatEUR(balance.laterAmount))}</p>
-          ${
-            balance.immediate
-              ? `<p class="surcharge">À régler immédiatement (arrivée proche).</p>`
-              : balance.dueDate
-                ? `<p>Au plus tard le <strong>${escapeHtml(formatDateFr(balance.dueDate))}</strong> (48 h avant l'arrivée).</p>`
-                : ""
-          }
+          ${balance.immediate
+        ? `<p class="surcharge">À régler immédiatement (arrivée proche).</p>`
+        : balance.dueDate
+          ? `<p>Au plus tard le <strong>${escapeHtml(formatDateFr(balance.dueDate))}</strong> (48 h avant l'arrivée).</p>`
+          : ""
+      }
           <p class="italic">${escapeHtml(BALANCE_NOTICE)}</p>
         </div>
       `
