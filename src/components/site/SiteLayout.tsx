@@ -101,6 +101,12 @@ export function SiteLayout({ children }: { children: ReactNode }) {
                 {item.label}
               </Link>
             ))}
+            <Link
+              to="/informations-legales"
+              className="flex min-h-[44px] items-center py-1 hover:text-primary transition-colors"
+            >
+              Informations légales
+            </Link>
           </div>
           <div className="space-y-2 text-sm min-w-0">
             <p className="mb-3 font-semibold">Contact</p>

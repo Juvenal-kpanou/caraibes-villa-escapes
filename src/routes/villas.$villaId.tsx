@@ -146,6 +146,8 @@ function VillaDetailPage() {
   const [voucher, setVoucher] = useState<VoucherReservation | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
   const [phoneTouched, setPhoneTouched] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState(false);
   const phoneInvalid = phoneTouched && !isValidInternationalPhone(form.phone);
 
   async function handleCopyReference() {
@@ -682,6 +684,13 @@ function VillaDetailPage() {
                         );
                         return;
                       }
+                      if (!acceptedTerms) {
+                        setTermsError(true);
+                        toast.error(
+                          "Veuillez accepter les conditions de réservation pour envoyer votre demande.",
+                        );
+                        return;
+                      }
 
                       mutation.mutate({
                         data: {
@@ -943,6 +952,57 @@ function VillaDetailPage() {
                       </p>
                     </div>
 
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-start gap-2 rounded-2xl border border-border bg-card/60 px-3 py-2 min-w-0">
+                        <label
+                          htmlFor="accept-terms"
+                          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center cursor-pointer -ml-1.5"
+                        >
+                          <input
+                            id="accept-terms"
+                            type="checkbox"
+                            checked={acceptedTerms}
+                            onChange={(e) => {
+                              setAcceptedTerms(e.target.checked);
+                              if (e.target.checked) setTermsError(false);
+                            }}
+                            className="h-6 w-6 rounded border-input text-primary accent-primary cursor-pointer"
+                          />
+                        </label>
+                        <p className="pt-2.5 text-xs sm:text-sm text-foreground/90 leading-relaxed break-words min-w-0">
+                          <label htmlFor="accept-terms" className="cursor-pointer">
+                            J'ai lu et j'accepte les{" "}
+                          </label>
+                          <a
+                            href="/informations-legales#conditions-de-reservation"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-primary underline hover:text-primary/80"
+                          >
+                            conditions de réservation
+                          </a>
+                          <label htmlFor="accept-terms" className="cursor-pointer">
+                            {" "}et la{" "}
+                          </label>
+                          <a
+                            href="/informations-legales#confidentialite"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-primary underline hover:text-primary/80"
+                          >
+                            politique de confidentialité
+                          </a>
+                          <label htmlFor="accept-terms" className="cursor-pointer">
+                            . Je comprends que le droit de rétractation ne s'applique pas à une réservation à date déterminée.
+                          </label>
+                        </p>
+                      </div>
+                      {termsError && !acceptedTerms && (
+                        <p className="text-xs text-destructive break-words">
+                          Veuillez accepter les conditions de réservation pour envoyer votre demande.
+                        </p>
+                      )}
+                    </div>
 
                     <button
                       type="submit"

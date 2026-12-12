@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminConnexionRouteImport } from './routes/admin-connexion'
 import { Route as CommentCaMarcheRouteImport } from './routes/comment-ca-marche'
+import { Route as InformationsLegalesRouteImport } from './routes/informations-legales'
 import { Route as InscriptionRouteImport } from './routes/inscription'
 import { Route as MaReservationRouteImport } from './routes/ma-reservation'
 import { Route as AuthenticatedGestionRouteImport } from './routes/_authenticated/gestion'
@@ -37,6 +38,11 @@ const AdminConnexionRoute = AdminConnexionRouteImport.update({
 const CommentCaMarcheRoute = CommentCaMarcheRouteImport.update({
   id: '/comment-ca-marche',
   path: '/comment-ca-marche',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InformationsLegalesRoute = InformationsLegalesRouteImport.update({
+  id: '/informations-legales',
+  path: '/informations-legales',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InscriptionRoute = InscriptionRouteImport.update({
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin-connexion': typeof AdminConnexionRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
+  '/informations-legales': typeof InformationsLegalesRoute
   '/inscription': typeof InscriptionRoute
   '/ma-reservation': typeof MaReservationRoute
   '/gestion': typeof AuthenticatedGestionRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin-connexion': typeof AdminConnexionRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
+  '/informations-legales': typeof InformationsLegalesRoute
   '/inscription': typeof InscriptionRoute
   '/ma-reservation': typeof MaReservationRoute
   '/gestion': typeof AuthenticatedGestionRoute
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin-connexion': typeof AdminConnexionRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
+  '/informations-legales': typeof InformationsLegalesRoute
   '/inscription': typeof InscriptionRoute
   '/ma-reservation': typeof MaReservationRoute
   '/_authenticated/gestion': typeof AuthenticatedGestionRoute
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-connexion'
     | '/comment-ca-marche'
+    | '/informations-legales'
     | '/inscription'
     | '/ma-reservation'
     | '/gestion'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-connexion'
     | '/comment-ca-marche'
+    | '/informations-legales'
     | '/inscription'
     | '/ma-reservation'
     | '/gestion'
@@ -134,6 +145,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/admin-connexion'
     | '/comment-ca-marche'
+    | '/informations-legales'
     | '/inscription'
     | '/ma-reservation'
     | '/_authenticated/gestion'
@@ -147,6 +159,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminConnexionRoute: typeof AdminConnexionRoute
   CommentCaMarcheRoute: typeof CommentCaMarcheRoute
+  InformationsLegalesRoute: typeof InformationsLegalesRoute
   InscriptionRoute: typeof InscriptionRoute
   MaReservationRoute: typeof MaReservationRoute
   VillasVillaIdRoute: typeof VillasVillaIdRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/comment-ca-marche'
       fullPath: '/comment-ca-marche'
       preLoaderRoute: typeof CommentCaMarcheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/informations-legales': {
+      id: '/informations-legales'
+      path: '/informations-legales'
+      fullPath: '/informations-legales'
+      preLoaderRoute: typeof InformationsLegalesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inscription': {
@@ -246,6 +266,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminConnexionRoute: AdminConnexionRoute,
   CommentCaMarcheRoute: CommentCaMarcheRoute,
+  InformationsLegalesRoute: InformationsLegalesRoute,
   InscriptionRoute: InscriptionRoute,
   MaReservationRoute: MaReservationRoute,
   VillasVillaIdRoute: VillasVillaIdRoute,
