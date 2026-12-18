@@ -30,6 +30,7 @@ function AdminLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -41,6 +42,7 @@ function AdminLoginPage() {
       toast.success("Bienvenue dans votre espace gestionnaire !");
       navigate({ to: "/gestion" });
     } catch (error) {
+      setShowPassword(false);
       toast.error((error as Error).message);
     } finally {
       setLoading(false);
@@ -68,16 +70,30 @@ function AdminLoginPage() {
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
           />
-          <input
-            required
-            type="password"
-            minLength={6}
-            autoComplete="current-password"
-            placeholder="Mot de passe"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-full border border-border bg-background px-4 py-3 text-sm"
-          />
+          <div className="relative w-full min-w-0">
+            <input
+              required
+              type={showPassword ? "text" : "password"}
+              minLength={6}
+              autoComplete="current-password"
+              placeholder="Mot de passe"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-full border border-border bg-background py-3 pl-4 pr-14 text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              aria-pressed={showPassword}
+              className="absolute inset-y-0 right-1 my-auto flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            >
+              <i
+                className={showPassword ? "fa-regular fa-eye-slash" : "fa-regular fa-eye"}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
           <button
             type="submit"
             disabled={loading}
