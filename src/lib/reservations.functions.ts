@@ -88,13 +88,6 @@ export const createReservation = createServerFn({ method: "POST" })
     if (villaError) throw new Error(villaError.message);
     if (!villa) throw new Error("Cette villa n'est plus disponible.");
 
-    // Contrôle de capacité : adultes + enfants ne doivent jamais dépasser villa.capacity
-    if (data.guests + data.children > villa.capacity) {
-      throw new Error(
-        `Cette villa accueille au maximum ${villa.capacity} personnes (adultes et enfants compris).`,
-      );
-    }
-
     // Calculate number of nights based on date difference
     const checkInDate = new Date(`${data.checkIn}T00:00:00`);
     const checkOutDate = new Date(`${data.checkOut}T00:00:00`);

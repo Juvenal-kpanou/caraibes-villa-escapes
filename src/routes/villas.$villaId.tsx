@@ -204,8 +204,7 @@ function VillaDetailPage() {
     );
   }
 
-  const maxAdults = Math.max(1, villa.capacity - form.children);
-  const maxChildren = Math.max(0, villa.capacity - form.guests);
+  const standardCapacity = getVillaStandardCapacity(villa);
   const breakdown = computeBreakdown(
     Number(villa.price_per_person),
     form.guests,
@@ -678,9 +677,9 @@ function VillaDetailPage() {
                         toast.error("Veuillez indiquer votre adresse du domicile.");
                         return;
                       }
-                      if (form.guests < 1 || form.children < 0 || form.guests + form.children > villa.capacity) {
+                      if (form.guests < 1 || form.guests > 40 || form.children < 0 || form.children > 40) {
                         toast.error(
-                          `Cette villa accueille au maximum ${villa.capacity} personnes (adultes et enfants compris).`,
+                          "Le nombre d'adultes (1 à 40) ou d'enfants (0 à 40) est invalide.",
                         );
                         return;
                       }
@@ -713,12 +712,10 @@ function VillaDetailPage() {
                         {formatEUR(computeVillaNightlyPrice(villa))}
                         <span className="text-sm font-normal text-muted-foreground"> / nuit</span>
                       </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground break-words min-w-0">
                         {formatEUR(villa.price_per_person)} / adulte / nuit (base{" "}
-                        {getVillaStandardCapacity(villa)} adultes)
-                        {villa.pricing_threshold && villa.pricing_threshold > 0
-                          ? ` · majoration +15 % au-delà de ${villa.pricing_threshold} adultes · enfants gratuits`
-                          : " · enfants gratuits"}
+                        {standardCapacity} adulte{standardCapacity > 1 ? "s" : ""}) · majoration +15 % au-delà de{" "}
+                        {standardCapacity} adulte{standardCapacity > 1 ? "s" : ""} · enfants gratuits
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         Caution {formatEUR(villa.deposit)} · {SCHEDULE_LABEL}
@@ -903,7 +900,7 @@ function VillaDetailPage() {
                           <input
                             type="number"
                             min={1}
-                            max={maxAdults}
+                            max={40}
                             value={guestsInput ?? String(form.guests)}
                             onChange={(e) => {
                               const raw = e.target.value;
@@ -913,7 +910,7 @@ function VillaDetailPage() {
                               }
                               const parsed = Math.floor(Number(raw));
                               if (Number.isNaN(parsed)) return;
-                              const clamped = Math.max(1, Math.min(maxAdults, parsed));
+                              const clamped = Math.max(1, Math.min(40, parsed));
                               setForm({ ...form, guests: clamped });
                               setGuestsInput(clamped !== parsed ? String(clamped) : raw);
                             }}
@@ -928,7 +925,7 @@ function VillaDetailPage() {
                           <input
                             type="number"
                             min={0}
-                            max={maxChildren}
+                            max={40}
                             value={childrenInput ?? String(form.children)}
                             onChange={(e) => {
                               const raw = e.target.value;
@@ -938,7 +935,7 @@ function VillaDetailPage() {
                               }
                               const parsed = Math.floor(Number(raw));
                               if (Number.isNaN(parsed)) return;
-                              const clamped = Math.max(0, Math.min(maxChildren, parsed));
+                              const clamped = Math.max(0, Math.min(40, parsed));
                               setForm({ ...form, children: clamped });
                               setChildrenInput(clamped !== parsed ? String(clamped) : raw);
                             }}
@@ -947,8 +944,8 @@ function VillaDetailPage() {
                           />
                         </label>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Capacité maximale : {villa.capacity} personnes (adultes et enfants compris).
+                      <p className="text-xs text-muted-foreground break-words min-w-0">
+                        Au-delà de {standardCapacity} adulte{standardCapacity > 1 ? "s" : ""}, +15 % par adulte supplémentaire · enfants gratuits (jusqu&apos;à 40 adultes et 40 enfants).
                       </p>
                     </div>
 

@@ -110,11 +110,11 @@ function InformationsLegalesPage() {
           </p>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
             2. Prix : le prix est calculé par nuit et par adulte, selon la villa.
-            Au-delà du nombre d'adultes de base de la villa, une majoration de
-            15 % s'applique pour chaque adulte supplémentaire. Les enfants sont
-            gratuits mais comptent dans la capacité maximale. Le total comprend
-            le prix du séjour et les frais de ménage de la villa, indiqués dans
-            le récapitulatif avant l'envoi de votre demande.
+            Au-delà du nombre d'adultes prévu au tarif normal (seuil indiqué ou
+            capacité de base de la villa), une majoration de 15 % s'applique
+            pour chaque adulte supplémentaire. Les enfants sont gratuits. Le
+            total comprend le prix du séjour et les frais de ménage de la villa,
+            indiqués dans le récapitulatif avant l'envoi de votre demande.
           </p>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
             {`3. Paiement : le paiement se fait par virement bancaire, selon l'option choisie lors de la demande (règlement total ou acompte de ${depositPercent} %, avec ou sans caution). Indiquez obligatoirement votre référence dans le motif du virement. Si vous choisissez l'acompte, le solde est à régler au plus tard 48 h avant votre arrivée, ou immédiatement si l'arrivée est proche.`}
@@ -148,8 +148,10 @@ function InformationsLegalesPage() {
             confirmation. »
           </p>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            9. Capacité : le nombre de personnes ne peut pas dépasser la capacité
-            maximale indiquée sur la fiche de la villa.
+            9. Voyageurs : les demandes peuvent dépasser la capacité de base
+            indiquée sur la fiche de la villa (avec majoration de 15 % par
+            adulte supplémentaire au-delà du seuil prévu ; enfants gratuits),
+            dans la limite de 40 adultes et 40 enfants par réservation.
           </p>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
             {`10. Réclamations et médiation : pour toute réclamation, contactez-nous par e-mail ou WhatsApp. En cas de litige non résolu, vous pouvez recourir gratuitement au médiateur de la consommation : ${LEGAL.mediateur}.`}

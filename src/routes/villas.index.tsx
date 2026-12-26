@@ -49,7 +49,6 @@ function VillasPage() {
     const term = search.trim().toLowerCase();
     const list = villas.filter((v) => {
       if (location && v.location !== location) return false;
-      if (minGuests && v.capacity < minGuests) return false;
       if (!term) return true;
       return (
         v.name.toLowerCase().includes(term) ||
@@ -62,7 +61,7 @@ function VillasPage() {
       if (sort === "price-desc") return computeVillaNightlyPrice(b) - computeVillaNightlyPrice(a);
       return b.capacity - a.capacity;
     });
-  }, [villas, search, location, minGuests, sort]);
+  }, [villas, search, location, sort]);
 
   const visibleVillas = useMemo(
     () => filtered.slice(0, visibleLimit),

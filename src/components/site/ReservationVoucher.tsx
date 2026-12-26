@@ -53,10 +53,10 @@ export type VoucherReservation = {
 /** Retourne le breakdown depuis les valeurs stockées, ou recalcule en repli. */
 function getBreakdown(r: VoucherReservation) {
   const cleaningFee = Number(r.cleaning_fee ?? 0);
+  const capacity = (r.villas as { capacity?: number | null } | null | undefined)?.capacity;
   // Repli : recalcul si les champs stockés sont absents (anciennes réservations)
   if (r.standard_amount == null || r.surcharge_amount == null) {
-    const threshold = r.villas?.pricing_threshold ?? r.pricing_threshold_used ?? r.pricing_threshold;
-    const capacity = (r.villas as { capacity?: number | null } | null | undefined)?.capacity;
+    const threshold = r.pricing_threshold_used ?? r.villas?.pricing_threshold ?? r.pricing_threshold;
     return computeBreakdown(Number(r.price_per_person), r.guests, r.nights, threshold, capacity, cleaningFee);
   }
   // Lecture des valeurs enregistrées
@@ -64,9 +64,14 @@ function getBreakdown(r: VoucherReservation) {
   const surchargeAmount = Number(r.surcharge_amount);
   const total = Number(r.total_amount);
   const threshold = r.pricing_threshold_used ?? r.villas?.pricing_threshold ?? r.pricing_threshold;
-  const tEffective = Number(threshold ?? 0);
+  const tEffective =
+    threshold != null && Number(threshold) > 0
+      ? Number(threshold)
+      : capacity != null && Number(capacity) > 0
+        ? Number(capacity)
+        : 0;
   const hasSurcharge = surchargeAmount > 0;
-  const standardGuests = hasSurcharge && tEffective > 0 ? tEffective : r.guests;
+  const standardGuests = hasSurcharge && tEffective > 0 ? Math.min(r.guests, tEffective) : r.guests;
   const surchargedGuests = hasSurcharge ? Math.max(0, r.guests - standardGuests) : 0;
   const p = Number(r.price_per_person);
   return {
