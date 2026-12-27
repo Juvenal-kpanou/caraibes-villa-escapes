@@ -61,7 +61,7 @@ export const villasQuery = (opts?: { onlyActive?: boolean }) =>
     staleTime: 1000 * 60 * 5, // 5 minutes cache staleTime
     gcTime: 1000 * 60 * 30, // 30 minutes garbage collection
     queryFn: async (): Promise<Villa[]> => {
-      let q = supabase.from("villas").select("*").order("created_at", { ascending: true });
+      let q = supabase.from("villas").select("*").order("created_at", { ascending: false });
       if (opts?.onlyActive !== false) q = q.eq("is_active", true);
       const { data, error } = await q;
       if (error) throw error;

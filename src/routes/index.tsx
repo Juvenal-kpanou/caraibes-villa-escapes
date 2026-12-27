@@ -68,7 +68,6 @@ const HIGHLIGHTS = [
 
 function Index() {
   const { data: villas } = useSuspenseQuery(villasQuery());
-  const featured = villas.slice(0, 3);
   const minPrice = villas.length ? Math.min(...villas.map((v) => computeVillaNightlyPrice(v))) : 0;
 
   return (
@@ -178,7 +177,7 @@ function Index() {
         </Reveal>
 
         <div className="mt-10 flex flex-col gap-8 max-w-5xl mx-auto">
-          {featured.map((villa, index) => (
+          {villas.map((villa, index) => (
             <Reveal key={villa.id} delay={index * 80}>
               <VillaCard villa={villa} />
             </Reveal>

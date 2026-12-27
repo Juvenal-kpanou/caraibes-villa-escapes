@@ -61,7 +61,32 @@ export const Route = createFileRoute("/_authenticated/gestion")({
 
 type Tab = "reservations" | "remboursements" | "villas" | "dates" | "banque";
 
-const EMPTY_VILLA = {
+type VillaFormState = {
+  name: string;
+  location: string;
+  description: string;
+  images: string;
+  capacity: number | string;
+  bedrooms: number | string;
+  bathrooms: number | string;
+  beds: number | string;
+  has_pool: boolean;
+  parties_allowed: boolean;
+  amenities: string;
+  price_per_night: number | string;
+  price_per_person: number | string;
+  cleaning_fee: number | string;
+  deposit: number | string;
+  pricing_threshold: number | string;
+  is_active: boolean;
+};
+
+function cleanNumericInput(raw: string): string {
+  if (raw === "") return "";
+  return raw.replace(/^0+(?=\d)/, "");
+}
+
+const EMPTY_VILLA: VillaFormState = {
   name: "",
   location: "",
   description: "",
@@ -528,7 +553,7 @@ function ReservationsPanel() {
 function VillasPanel() {
   const queryClient = useQueryClient();
   const { data: villas = [] } = useQuery(villasQuery({ onlyActive: false }));
-  const [editing, setEditing] = useState<typeof EMPTY_VILLA | null>(null);
+  const [editing, setEditing] = useState<VillaFormState | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -736,7 +761,9 @@ function VillasPanel() {
                 min={1}
                 className={field}
                 value={editing.capacity}
-                onChange={(e) => setEditing({ ...editing, capacity: Number(e.target.value) })}
+                onChange={(e) =>
+                  setEditing({ ...editing, capacity: cleanNumericInput(e.target.value) })
+                }
               />
             </label>
             <label className="text-xs text-muted-foreground">
@@ -746,7 +773,9 @@ function VillasPanel() {
                 min={1}
                 className={field}
                 value={editing.bedrooms}
-                onChange={(e) => setEditing({ ...editing, bedrooms: Number(e.target.value) })}
+                onChange={(e) =>
+                  setEditing({ ...editing, bedrooms: cleanNumericInput(e.target.value) })
+                }
               />
             </label>
             <label className="text-xs text-muted-foreground">
@@ -756,7 +785,9 @@ function VillasPanel() {
                 min={1}
                 className={field}
                 value={editing.bathrooms}
-                onChange={(e) => setEditing({ ...editing, bathrooms: Number(e.target.value) })}
+                onChange={(e) =>
+                  setEditing({ ...editing, bathrooms: cleanNumericInput(e.target.value) })
+                }
               />
             </label>
             <label className="text-xs text-muted-foreground">
@@ -766,7 +797,9 @@ function VillasPanel() {
                 min={1}
                 className={field}
                 value={editing.beds}
-                onChange={(e) => setEditing({ ...editing, beds: Number(e.target.value) })}
+                onChange={(e) =>
+                  setEditing({ ...editing, beds: cleanNumericInput(e.target.value) })
+                }
               />
             </label>
             <label className="text-xs text-muted-foreground">
@@ -777,7 +810,7 @@ function VillasPanel() {
                 className={field}
                 value={editing.price_per_person}
                 onChange={(e) => {
-                  const p = Number(e.target.value);
+                  const p = cleanNumericInput(e.target.value);
                   setEditing({ ...editing, price_per_person: p, price_per_night: p });
                 }}
               />
@@ -789,9 +822,9 @@ function VillasPanel() {
                 min={0}
                 placeholder="Ex: 5 (laisser 0 pour aucun seuil)"
                 className={field}
-                value={editing.pricing_threshold || ""}
+                value={editing.pricing_threshold === 0 ? "" : editing.pricing_threshold}
                 onChange={(e) =>
-                  setEditing({ ...editing, pricing_threshold: Number(e.target.value) || 0 })
+                  setEditing({ ...editing, pricing_threshold: cleanNumericInput(e.target.value) })
                 }
               />
             </label>
@@ -841,7 +874,9 @@ function VillasPanel() {
                 min={0}
                 className={field}
                 value={editing.cleaning_fee}
-                onChange={(e) => setEditing({ ...editing, cleaning_fee: Number(e.target.value) })}
+                onChange={(e) =>
+                  setEditing({ ...editing, cleaning_fee: cleanNumericInput(e.target.value) })
+                }
               />
             </label>
             <label className="text-xs text-muted-foreground">
@@ -851,7 +886,9 @@ function VillasPanel() {
                 min={0}
                 className={field}
                 value={editing.deposit}
-                onChange={(e) => setEditing({ ...editing, deposit: Number(e.target.value) })}
+                onChange={(e) =>
+                  setEditing({ ...editing, deposit: cleanNumericInput(e.target.value) })
+                }
               />
             </label>
           </div>

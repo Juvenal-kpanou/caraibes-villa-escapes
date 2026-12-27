@@ -29,13 +29,13 @@ export const Route = createFileRoute("/villas/")({
   component: VillasPage,
 });
 
-type SortKey = "price-asc" | "price-desc" | "capacity-desc";
+type SortKey = "recent" | "price-asc" | "price-desc" | "capacity-desc";
 
 function VillasPage() {
   const { data: villas } = useSuspenseQuery(villasQuery());
   const [search, setSearch] = useState("");
   const [minGuests, setMinGuests] = useState(0);
-  const [sort, setSort] = useState<SortKey>("price-asc");
+  const [sort, setSort] = useState<SortKey>("recent");
 
   const [visibleLimit, setVisibleLimit] = useState(6);
 
@@ -57,6 +57,9 @@ function VillasPage() {
       );
     });
     return [...list].sort((a, b) => {
+      if (sort === "recent") {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
       if (sort === "price-asc") return computeVillaNightlyPrice(a) - computeVillaNightlyPrice(b);
       if (sort === "price-desc") return computeVillaNightlyPrice(b) - computeVillaNightlyPrice(a);
       return b.capacity - a.capacity;
@@ -156,6 +159,7 @@ function VillasPage() {
                 }}
                 className="rounded-full border border-border bg-background px-4 py-2 outline-none transition focus:border-primary"
               >
+                <option value="recent">Plus récentes</option>
                 <option value="price-asc">Prix croissant</option>
                 <option value="price-desc">Prix décroissant</option>
                 <option value="capacity-desc">Capacité</option>
