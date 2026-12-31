@@ -24,6 +24,27 @@ export const Route = createFileRoute("/informations-legales")({
 
 function InformationsLegalesPage() {
   const depositPercent = Math.round(DEPOSIT_RATE * 100);
+  const editeurDetails = LEGAL.editeur.trim();
+  const mediateur = LEGAL.mediateur.trim();
+  const dateMiseAJour = LEGAL.dateMiseAJour.trim();
+
+  const conditions = [
+    "Réservation : vous envoyez une demande de réservation en ligne. Une fois la demande envoyée, vous recevez une référence et les coordonnées bancaires pour effectuer le virement. La réservation est confirmée par le gestionnaire à la réception de votre virement.",
+    "Prix : le prix est calculé par nuit et par adulte, selon la villa. Au-delà du nombre d'adultes prévu au tarif normal (seuil indiqué ou capacité de base de la villa), une majoration de 15 % s'applique pour chaque adulte supplémentaire. Les enfants sont gratuits. Le total comprend le prix du séjour et les frais de ménage de la villa, indiqués dans le récapitulatif avant l'envoi de votre demande.",
+    `Paiement : le paiement se fait par virement bancaire, selon l'option choisie lors de la demande (règlement total ou acompte de ${depositPercent} %, avec ou sans caution). Indiquez obligatoirement votre référence dans le motif du virement. Si vous choisissez l'acompte, le solde est à régler au plus tard 48 h avant votre arrivée, ou immédiatement si l'arrivée est proche.`,
+    "Caution : si une caution est demandée, son montant est indiqué sur la fiche de la villa et dans votre justificatif. Elle est restituée après le départ, sous réserve de l'état de la villa.",
+    "Taxes locales : les éventuelles taxes locales, dont la taxe de séjour, sont précisées par le gestionnaire.",
+    `Horaires : ${SCHEDULE_LABEL}.`,
+    "Annulation : vous pouvez annuler gratuitement à tout moment depuis la page « Suivre ma réservation ». Tant que votre demande n'est pas confirmée, l'annulation est immédiate. Après la confirmation, vous y faites une demande d'annulation et de remboursement, et les sommes déjà versées vous sont remboursées sous 24 h. Si le gestionnaire ne peut pas honorer votre réservation, les sommes versées vous sont intégralement remboursées.",
+    "Droit de rétractation : « Conformément à l'article L221-28 12° du Code de la consommation, le droit de rétractation ne s'applique pas aux prestations d'hébergement fournies à une date ou selon une périodicité déterminée. Votre réservation est donc ferme dès sa confirmation. »",
+    "Voyageurs : les demandes peuvent dépasser la capacité de base indiquée sur la fiche de la villa (avec majoration de 15 % par adulte supplémentaire au-delà du seuil prévu ; enfants gratuits), dans la limite de 40 adultes et 40 enfants par réservation.",
+    ...(mediateur
+      ? [
+        `Réclamations et médiation : pour toute réclamation, contactez-nous par e-mail ou WhatsApp. En cas de litige non résolu, vous pouvez recourir gratuitement au médiateur de la consommation : ${mediateur}.`,
+      ]
+      : []),
+    "Droit applicable : le droit français s'applique.",
+  ];
 
   return (
     <SiteLayout>
@@ -72,17 +93,22 @@ function InformationsLegalesPage() {
             Mentions légales
           </h2>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            {`Éditeur du site : ${LEGAL.editeur}`}
+            {`Éditeur du site : ${SITE_NAME}`}
           </p>
+          {editeurDetails && (
+            <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
+              {`Informations légales de l'éditeur : ${editeurDetails}`}
+            </p>
+          )}
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            {`Contact : e-mail ${CONTACT_EMAIL} ; WhatsApp ${WHATSAPP_DISPLAY}`}
+            {`Contact : e-mail ${CONTACT_EMAIL} ; téléphone / WhatsApp ${WHATSAPP_DISPLAY}`}
           </p>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
             Directeur de la publication : l'éditeur du site.
           </p>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            Hébergement : Vercel Inc., 340 S Lemon Ave #4133, Walnut, CA 91789,
-            États-Unis (vercel.com). Base de données : Supabase.
+            Hébergement : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA
+            91723, États-Unis (vercel.com). Base de données : Supabase.
           </p>
           <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
             Propriété intellectuelle : les textes, photos et éléments de ce site
@@ -102,63 +128,14 @@ function InformationsLegalesPage() {
           <h2 className="font-display text-2xl text-foreground break-words">
             Conditions de réservation
           </h2>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            1. Réservation : vous envoyez une demande de réservation en ligne.
-            Une fois la demande envoyée, vous recevez une référence et les
-            coordonnées bancaires pour effectuer le virement. La réservation est
-            confirmée par le gestionnaire à la réception de votre virement.
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            2. Prix : le prix est calculé par nuit et par adulte, selon la villa.
-            Au-delà du nombre d'adultes prévu au tarif normal (seuil indiqué ou
-            capacité de base de la villa), une majoration de 15 % s'applique
-            pour chaque adulte supplémentaire. Les enfants sont gratuits. Le
-            total comprend le prix du séjour et les frais de ménage de la villa,
-            indiqués dans le récapitulatif avant l'envoi de votre demande.
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            {`3. Paiement : le paiement se fait par virement bancaire, selon l'option choisie lors de la demande (règlement total ou acompte de ${depositPercent} %, avec ou sans caution). Indiquez obligatoirement votre référence dans le motif du virement. Si vous choisissez l'acompte, le solde est à régler au plus tard 48 h avant votre arrivée, ou immédiatement si l'arrivée est proche.`}
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            4. Caution : si une caution est demandée, son montant est indiqué sur
-            la fiche de la villa et dans votre justificatif. Elle est restituée
-            après le départ, sous réserve de l'état de la villa.
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            5. Taxes locales : les éventuelles taxes locales, dont la taxe de
-            séjour, sont précisées par le gestionnaire.
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            {`6. Horaires : ${SCHEDULE_LABEL}.`}
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            7. Annulation : vous pouvez annuler gratuitement à tout moment
-            depuis la page « Suivre ma réservation ». Tant que votre demande
-            n'est pas confirmée, l'annulation est immédiate. Après la
-            confirmation, vous y faites une demande d'annulation et de
-            remboursement, et les sommes déjà versées vous sont remboursées sous
-            24 h. Si le gestionnaire ne peut pas honorer votre réservation, les
-            sommes versées vous sont intégralement remboursées.
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            8. Droit de rétractation : « Conformément à l'article L221-28 12° du
-            Code de la consommation, le droit de rétractation ne s'applique pas
-            aux prestations d'hébergement fournies à une date ou selon une
-            périodicité déterminée. Votre réservation est donc ferme dès sa
-            confirmation. »
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            9. Voyageurs : les demandes peuvent dépasser la capacité de base
-            indiquée sur la fiche de la villa (avec majoration de 15 % par
-            adulte supplémentaire au-delà du seuil prévu ; enfants gratuits),
-            dans la limite de 40 adultes et 40 enfants par réservation.
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            {`10. Réclamations et médiation : pour toute réclamation, contactez-nous par e-mail ou WhatsApp. En cas de litige non résolu, vous pouvez recourir gratuitement au médiateur de la consommation : ${LEGAL.mediateur}.`}
-          </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            11. Droit applicable : le droit français s'applique.
-          </p>
+          {conditions.map((text, index) => (
+            <p
+              key={text.slice(0, 24)}
+              className="text-sm md:text-base text-foreground/90 leading-relaxed break-words"
+            >
+              {`${index + 1}. ${text}`}
+            </p>
+          ))}
         </section>
 
         <section id="confidentialite" className="mt-12 scroll-mt-24 space-y-4 min-w-0">
@@ -199,9 +176,11 @@ function InformationsLegalesPage() {
             Cookies : ce site n'utilise pas de cookie publicitaire ni d'outil de
             mesure d'audience.
           </p>
-          <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
-            {`Dernière mise à jour : ${LEGAL.dateMiseAJour}.`}
-          </p>
+          {dateMiseAJour && (
+            <p className="text-sm md:text-base text-foreground/90 leading-relaxed break-words">
+              {`Dernière mise à jour : ${dateMiseAJour}.`}
+            </p>
+          )}
         </section>
       </div>
     </SiteLayout>

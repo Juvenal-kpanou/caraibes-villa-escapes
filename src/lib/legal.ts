@@ -1,9 +1,11 @@
-// À remplir avant la mise en ligne publique
+// Renseigner les champs vides ci-dessous avant la mise en ligne publique
 
-export const LEGAL = {
-  editeur:
-    "[À COMPLÉTER avant la mise en ligne publique : nom ou raison sociale, statut, adresse, SIRET]",
-  mediateur:
-    "[À COMPLÉTER avant la mise en ligne publique : nom et site du médiateur de la consommation]",
+export const LEGAL: {
+  editeur: string;
+  mediateur: string;
+  dateMiseAJour: string;
+} = {
+  editeur: "",
+  mediateur: "",
   dateMiseAJour: "décembre 2026",
-} as const;
+};
